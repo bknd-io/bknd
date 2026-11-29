@@ -169,7 +169,9 @@ export function connectionTestSuite(
                .addColumn("id", "varchar(255)", (col) => col.primaryKey())
                .execute();
          }
-         const tables = await ctx.connection.getIntrospector().getTables();
+         const tables = await ctx.connection.getIntrospector().getTables({
+            withInternalKyselyTables: false,
+         });
          const clean = tables.map((t) => ({
             ...t,
             columns: t.columns

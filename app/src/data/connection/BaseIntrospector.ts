@@ -1,4 +1,5 @@
 import {
+   type DatabaseMetadataOptions,
    type Kysely,
    type KyselyPlugin,
    type RawBuilder,
@@ -54,7 +55,7 @@ export abstract class BaseIntrospector implements DatabaseIntrospector {
    }
 
    async getTables(
-      _options?: Parameters<DatabaseIntrospector["getTables"]>[0],
+      options: DatabaseMetadataOptions = { withInternalKyselyTables: false },
    ): Promise<TableMetadata[]> {
       const schema = await this.getSchemaSpec();
       return schema.map((table) => ({
