@@ -86,6 +86,7 @@ export class SchemaManager {
       return {
          name: entity.name,
          isView: false,
+         isForeign: false,
          columns: fields.map((field) => ({
             name: field.name,
             dataType: "TEXT", // doesn't matter
