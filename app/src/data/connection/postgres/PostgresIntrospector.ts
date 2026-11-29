@@ -102,6 +102,7 @@ export class PostgresIntrospector extends BaseIntrospector {
       return tables.map((table) => ({
          name: table.name,
          isView: table.type === "VIEW",
+         isForeign: false,
          columns: table.columns.map((col) => ({
             name: col.name,
             dataType: col.type,

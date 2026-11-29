@@ -1,5 +1,4 @@
 import {
-   type DatabaseMetadata,
    type DatabaseMetadataOptions,
    type Kysely,
    type KyselyPlugin,
@@ -8,9 +7,8 @@ import {
    type DatabaseIntrospector,
    type SchemaMetadata,
    ParseJSONResultsPlugin,
-   DEFAULT_MIGRATION_TABLE,
-   DEFAULT_MIGRATION_LOCK_TABLE,
 } from "kysely";
+import { DEFAULT_MIGRATION_TABLE, DEFAULT_MIGRATION_LOCK_TABLE } from "kysely/migration";
 import { KyselyPluginRunner } from "data/plugins/KyselyPluginRunner";
 import type { IndexMetadata } from "data/connection/Connection";
 
@@ -49,7 +47,7 @@ export abstract class BaseIntrospector implements DatabaseIntrospector {
       return (await runner.transformResultRows(result.rows)) as unknown as T;
    }
 
-   async getMetadata(options?: DatabaseMetadataOptions): Promise<DatabaseMetadata> {
+   async getMetadata(options?: DatabaseMetadataOptions): Promise<{ tables: TableMetadata[] }> {
       return {
          tables: await this.getTables(options),
       };
@@ -69,6 +67,7 @@ export abstract class BaseIntrospector implements DatabaseIntrospector {
       return schema.map((table) => ({
          name: table.name,
          isView: table.isView,
+         isForeign: table.isForeign,
          columns: table.columns,
       }));
    }

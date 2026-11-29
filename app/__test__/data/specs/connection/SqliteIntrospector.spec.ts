@@ -53,6 +53,7 @@ describe("SqliteIntrospector", () => {
          {
             name: "test",
             isView: false,
+            isForeign: false,
             columns: [
                {
                   name: "id",
@@ -83,6 +84,7 @@ describe("SqliteIntrospector", () => {
          {
             name: "test2",
             isView: false,
+            isForeign: false,
             columns: [
                {
                   name: "id",

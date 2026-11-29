@@ -182,6 +182,7 @@ export function connectionTestSuite(
             {
                name: "test",
                isView: false,
+               isForeign: false,
                columns: [
                   {
                      name: "id",

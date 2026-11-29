@@ -69,6 +69,7 @@ export class SqliteIntrospector extends BaseIntrospector {
       return tables.map((table) => ({
          name: table.name,
          isView: table.type === "view",
+         isForeign: false,
          columns:
             table.columns?.map((col) => {
                const autoIncrementCol = table.sql
