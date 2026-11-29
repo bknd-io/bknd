@@ -163,6 +163,7 @@ export function connectionTestSuite(
 
       test("introspects", async () => {
          await makeSchema();
+         // ensures `getTables` doesn't return kysely's internal tables by default.
          for (const name of [DEFAULT_MIGRATION_TABLE, DEFAULT_MIGRATION_LOCK_TABLE]) {
             await ctx.connection.kysely.schema
                .createTable(name)
