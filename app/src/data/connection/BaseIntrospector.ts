@@ -53,7 +53,9 @@ export abstract class BaseIntrospector implements DatabaseIntrospector {
          .filter((index) => !tbl_name || index.table === tbl_name);
    }
 
-   async getTables(): Promise<TableMetadata[]> {
+   async getTables(
+      _options?: Parameters<DatabaseIntrospector["getTables"]>[0],
+   ): Promise<TableMetadata[]> {
       const schema = await this.getSchemaSpec();
       return schema.map((table) => ({
          name: table.name,
