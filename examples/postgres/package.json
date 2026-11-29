@@ -10,7 +10,7 @@
     "@xata.io/kysely": "^0.2.1",
     "kysely-neon": "^1.3.0",
     "bknd": "file:../app",
-    "kysely": "0.27.6"
+    "kysely": "^0.29.9"
   },
   "devDependencies": {
     "@types/bun": "^1.2.5",
