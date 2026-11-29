@@ -40,7 +40,7 @@ export class PostgresIntrospector extends BaseIntrospector {
             WHERE table_schema = 'public'
               AND table_type IN ('BASE TABLE', 'VIEW')
               AND table_name NOT LIKE 'pg_%'
-              AND table_name NOT IN (${this.getExcludedTableNames().join(", ")})
+              AND table_name NOT IN (${sql.join(this.getExcludedTableNames())})
          ),
 
             columns_info AS (
