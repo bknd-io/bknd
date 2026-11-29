@@ -47,12 +47,6 @@ export abstract class BaseIntrospector implements DatabaseIntrospector {
       return (await runner.transformResultRows(result.rows)) as unknown as T;
    }
 
-   async getMetadata(options?: DatabaseMetadataOptions): Promise<{ tables: TableMetadata[] }> {
-      return {
-         tables: await this.getTables(options),
-      };
-   }
-
    async getIndices(tbl_name?: string): Promise<IndexMetadata[]> {
       const schema = await this.getSchemaSpec();
       return schema

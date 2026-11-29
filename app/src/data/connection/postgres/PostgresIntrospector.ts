@@ -21,7 +21,7 @@ type PostgresSchemaSpec = {
 };
 
 export class PostgresIntrospector extends BaseIntrospector {
-   async getSchemas(): Promise<SchemaMetadata[]> {
+   override async getSchemas(): Promise<SchemaMetadata[]> {
       const rawSchemas = await this.db
          .selectFrom("pg_catalog.pg_namespace")
          .select("nspname")
@@ -31,7 +31,7 @@ export class PostgresIntrospector extends BaseIntrospector {
       return rawSchemas.map((it) => ({ name: it.nspname }));
    }
 
-   async getSchemaSpec() {
+   override async getSchemaSpec() {
       const query = sql`
          WITH tables_and_views AS (
             SELECT table_name AS name,
