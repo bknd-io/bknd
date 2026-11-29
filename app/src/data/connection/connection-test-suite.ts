@@ -162,9 +162,7 @@ export function connectionTestSuite(
 
       test("introspects", async () => {
          await makeSchema();
-         const tables = await ctx.connection.getIntrospector().getTables({
-            withInternalKyselyTables: false,
-         });
+         const tables = await ctx.connection.getIntrospector().getTables();
          const clean = tables.map((t) => ({
             ...t,
             columns: t.columns

@@ -54,9 +54,7 @@ export class SchemaManager {
    }
 
    async introspect(): Promise<IntrospectedTable[]> {
-      const tables = await this.getIntrospector().getTables({
-         withInternalKyselyTables: false,
-      });
+      const tables = await this.getIntrospector().getTables();
 
       const indices = await this.getIntrospector().getIndices();
 
