@@ -54,7 +54,7 @@
     "@codemirror/lang-html": "^6.4.11",
     "@codemirror/lang-json": "^6.0.2",
     "@hello-pangea/dnd": "^18.0.1",
-    "@hono/swagger-ui": "^0.5.2",
+    "@hono/swagger-ui": "^0.6.2",
     "@mantine/core": "^7.17.1",
     "@mantine/hooks": "^7.17.1",
     "@tanstack/react-form": "^1.0.5",
@@ -64,10 +64,10 @@
     "bcryptjs": "^3.0.3",
     "dayjs": "^1.11.20",
     "fast-xml-parser": "^5.3.1",
-    "hono": "4.10.4",
+    "hono": "4.13.23",
     "json-schema-library": "10.0.0-rc7",
     "json-schema-to-ts": "^3.1.1",
-    "jsonv-ts": "^0.10.1",
+    "jsonv-ts": "^0.11.1",
     "kysely": "^0.29.9",
     "lodash-es": "^4.17.21",
     "oauth4webapi": "^2.11.1",
@@ -85,7 +85,7 @@
     "@cloudflare/vitest-pool-workers": "^0.10.4",
     "@cloudflare/workers-types": "^4.20251014.0",
     "@dagrejs/dagre": "^1.1.4",
-    "@hono/vite-dev-server": "^0.23.0",
+    "@hono/vite-dev-server": "^0.26.1",
     "@hookform/resolvers": "^5.2.2",
     "@libsql/client": "^0.15.15",
     "@mantine/modals": "^7.17.1",
@@ -147,7 +147,8 @@
     "wrangler": "^4.78.0"
   },
   "optionalDependencies": {
-    "@hono/node-server": "^1.19.6"
+    "@hono/bun": "^1.0.1",
+    "@hono/node-server": "^2.1.11"
   },
   "peerDependencies": {
     "react": ">=19.2.6",
