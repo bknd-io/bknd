@@ -353,6 +353,11 @@ async function buildAdapters() {
          ...baseConfig("tanstack-start"),
          platform: "node",
       }),
+     
+      build({
+         ...baseConfig("solid-start"),
+         platform: "node",
+      }),
 
       build({
          ...baseConfig("sveltekit"),

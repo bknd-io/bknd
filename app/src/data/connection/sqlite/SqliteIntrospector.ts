@@ -22,12 +22,12 @@ export type SqliteSchemaSpec = {
 };
 
 export class SqliteIntrospector extends BaseIntrospector {
-   async getSchemas(): Promise<SchemaMetadata[]> {
+   override async getSchemas(): Promise<SchemaMetadata[]> {
       // Sqlite doesn't support schemas.
       return [];
    }
 
-   async getSchemaSpec() {
+   override async getSchemaSpec() {
       const ext = this.getExcludedTableNames()
          .map((it) => `'${it}'`)
          .join(", ");
@@ -69,6 +69,7 @@ export class SqliteIntrospector extends BaseIntrospector {
       return tables.map((table) => ({
          name: table.name,
          isView: table.type === "view",
+         isForeign: false,
          columns:
             table.columns?.map((col) => {
                const autoIncrementCol = table.sql

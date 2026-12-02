@@ -5,6 +5,7 @@ import * as proto from "data/prototype";
 import { createApp } from "App";
 import type { MaybePromise } from "core/types";
 import { disableConsoleLog, enableConsoleLog } from "core/utils/test";
+import { DEFAULT_MIGRATION_LOCK_TABLE, DEFAULT_MIGRATION_TABLE } from "kysely/migration";
 
 // @todo: add various datatypes: string, number, boolean, object, array, null, undefined, date, etc.
 // @todo: add toDriver/fromDriver tests on all types and fields
@@ -162,6 +163,13 @@ export function connectionTestSuite(
 
       test("introspects", async () => {
          await makeSchema();
+         // ensures `getTables` doesn't return kysely's internal tables by default.
+         for (const name of [DEFAULT_MIGRATION_TABLE, DEFAULT_MIGRATION_LOCK_TABLE]) {
+            await ctx.connection.kysely.schema
+               .createTable(name)
+               .addColumn("id", "varchar(255)", (col) => col.primaryKey())
+               .execute();
+         }
          const tables = await ctx.connection.getIntrospector().getTables({
             withInternalKyselyTables: false,
          });
@@ -182,6 +190,7 @@ export function connectionTestSuite(
             {
                name: "test",
                isView: false,
+               isForeign: false,
                columns: [
                   {
                      name: "id",

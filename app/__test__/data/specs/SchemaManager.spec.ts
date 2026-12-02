@@ -21,6 +21,7 @@ describe("SchemaManager tests", async () => {
       expect(introspection).toEqual({
          name: "test",
          isView: false,
+         isForeign: false,
          columns: [
             {
                name: "id",
