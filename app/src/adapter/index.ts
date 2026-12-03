@@ -71,7 +71,7 @@ export async function createAdapterApp<Config extends BkndConfig = BkndConfig, A
       } else {
          const sqlite = (await import("bknd/adapter/sqlite")).sqlite;
          const conf = appConfig.connection ?? { url: "file:data.db" };
-         connection = sqlite(conf) as any;
+         connection = await sqlite(conf);
          $console.info(`Using ${connection!.name} connection`, conf.url);
       }
       appConfig.connection = connection;

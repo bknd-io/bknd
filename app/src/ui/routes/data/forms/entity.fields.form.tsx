@@ -147,7 +147,7 @@ export const EntityFieldsForm = forwardRef<EntityFieldsFormRef, EntityFieldsForm
          register,
          setValue,
          getValues,
-         control,
+         control: control as any,
          setError,
       };
       return (
