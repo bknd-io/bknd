@@ -1,5 +1,6 @@
 {
-"compilerOptions": {
+  "$schema": "https://json.schemastore.org/tsconfig.json",
+  "compilerOptions": {
     "composite": false,
     "incremental": true,
     "module": "esnext",
