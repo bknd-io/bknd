@@ -1,7 +1,6 @@
 import { Kysely, ParseJSONResultsPlugin } from "kysely";
 import { SqliteConnection } from "../SqliteConnection";
 import { SqliteIntrospector } from "../SqliteIntrospector";
-import type { DB } from "bknd";
 import type { SQLocalKysely } from "sqlocal/kysely";
 
 const plugins = [new ParseJSONResultsPlugin()];
@@ -19,8 +18,8 @@ export class SQLocalConnection extends SqliteConnection<SQLocalKysely> {
          kysely: new Kysely<any>({
             dialect: {
                ...client.dialect,
-               createIntrospector: (db: Kysely<DB>) => {
-                  return new SqliteIntrospector(db as any, {
+               createIntrospector: (db: Kysely<any>) => {
+                  return new SqliteIntrospector(db, {
                      plugins,
                   });
                },

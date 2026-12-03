@@ -77,7 +77,7 @@ export class SchemaManager {
    }
 
    getIntrospectionFromEntity(entity: Entity): IntrospectedTable {
-      const fields = entity.getFields(false);
+      const fields = entity.getFields({ virtual: false });
       const indices = this.em.getIndicesOf(entity);
 
       // this is intentionally setting values to defaults, like "nullable" and "default"
@@ -86,6 +86,7 @@ export class SchemaManager {
       return {
          name: entity.name,
          isView: false,
+         isForeign: false,
          columns: fields.map((field) => ({
             name: field.name,
             dataType: "TEXT", // doesn't matter
