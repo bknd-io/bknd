@@ -39,6 +39,8 @@
       "bknd/client": ["./src/ui/client/index.ts"],
       "bknd/modes": ["./src/modes/index.ts"],
       "bknd/elements": ["./src/ui/elements/index.ts"],
+      "bknd/ui": ["./src/ui/index.ts"],
+      "bknd/plugins": ["./src/plugins/index.ts"],
       "core": ["./src/core"],
       "auth": ["./src/auth"],
       "data": ["./src/data"],
