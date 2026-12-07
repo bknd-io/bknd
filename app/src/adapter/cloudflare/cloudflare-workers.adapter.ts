@@ -43,7 +43,7 @@ export async function createApp<Env extends CloudflareEnv = CloudflareEnv>(
    config: CloudflareBkndConfig<Env> = {},
    ctx: Partial<CloudflareContext<Env>> = {},
 ) {
-   const appConfig = await makeConfig(config, ctx);
+   const appConfig = await makeConfig(config, ctx) as CloudflareBkndConfig;
 
    // The AdminController can't dynamically import "bknd/dist/manifest.json"
    // at runtime in the Workers runtime (workerd ignores package.json exports

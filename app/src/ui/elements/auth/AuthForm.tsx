@@ -45,7 +45,7 @@ export function AuthForm({
 
    async function onSubmit(
       data: any,
-      ctx: { event: FormEvent<HTMLFormElement>; form: HTMLFormElement },
+      ctx: { event: React.SubmitEvent<HTMLFormElement>; form: HTMLFormElement },
    ) {
       if ($auth?.local) {
          ctx.event.preventDefault();

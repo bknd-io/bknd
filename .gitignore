@@ -35,3 +35,4 @@ docker/tmp
 .history
 .aider*
 .vercel
+app/image.jpg
