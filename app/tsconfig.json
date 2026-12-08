@@ -1,5 +1,6 @@
 {
-"compilerOptions": {
+  "$schema": "https://json.schemastore.org/tsconfig.json",
+  "compilerOptions": {
     "composite": false,
     "incremental": true,
     "module": "esnext",
@@ -10,7 +11,8 @@
     "noImplicitAny": false,
     "allowJs": true,
     "verbatimModuleSyntax": true,
-    "declaration": true,
+    "declaration": false,
+    "declarationMap": false,
     "strict": true,
     "allowUnusedLabels": false,
     "allowUnreachableCode": false,
@@ -26,7 +28,7 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "rootDir": ".",
-    "outDir": "./dist/types",
+    "outDir": "./dist",
     "paths": {
       "Api": ["./src/Api"],
       "*": ["./src/*"],
@@ -37,6 +39,8 @@
       "bknd/client": ["./src/ui/client/index.ts"],
       "bknd/modes": ["./src/modes/index.ts"],
       "bknd/elements": ["./src/ui/elements/index.ts"],
+      "bknd/ui": ["./src/ui/index.ts"],
+      "bknd/plugins": ["./src/plugins/index.ts"],
       "core": ["./src/core"],
       "auth": ["./src/auth"],
       "data": ["./src/data"],
@@ -58,5 +62,5 @@
     "__test__",
     "e2e/**/*.ts"
   ],
-  "exclude": ["node_modules", "dist", "dist/types", "**/*.d.ts"]
+  "exclude": ["node_modules", "dist", "**/*.d.ts"]
 }

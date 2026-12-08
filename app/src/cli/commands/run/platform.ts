@@ -25,7 +25,7 @@ export async function serveStatic(server: Platform): Promise<MiddlewareHandler> 
          });
       }
       case "bun": {
-         const m = await import("hono/bun");
+         const m = await import("@hono/bun");
          const root = path.resolve(getRelativeDistPath(), "static");
          $console.debug("Serving static files from", root);
          return m.serveStatic({

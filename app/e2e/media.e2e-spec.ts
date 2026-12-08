@@ -11,6 +11,7 @@ const config = getAdapterConfig();
 
 test("can enable media", async ({ page }) => {
    await page.goto(`${config.base_path}/media/settings`);
+   await page.waitForLoadState('networkidle');
 
    // enable
    const enableToggle = page.getByTestId(testIds.media.switchEnabled);

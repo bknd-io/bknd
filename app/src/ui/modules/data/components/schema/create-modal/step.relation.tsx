@@ -159,7 +159,7 @@ export function StepRelation() {
                   {data.type &&
                      Relations.find((r) => r.type === data.type)?.component({
                         register,
-                        control,
+                        control: control as any,
                         data,
                      })}
                </div>

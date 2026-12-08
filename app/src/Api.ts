@@ -116,7 +116,13 @@ export class Api {
          const cookieToken = getCookieValue(this.options.headers.get("cookie"), "auth");
          if (cookieToken) {
             this.token_transport = "cookie";
-            this.updateToken(cookieToken);
+            // hono's setSignedCookie/serializeSigned appends a ".<sig>" to the
+            // cookie value, turning a 3-segment JWT into a 4-segment value.
+            // Strip the cookie signature before decoding (matches hono's
+            // parseSigned logic). A plain 3-segment JWT cookie is left as-is.
+            const parts = cookieToken.split(".");
+            const token = parts.length === 4 ? parts.slice(0, 3).join(".") : cookieToken;
+            this.updateToken(token);
             return;
          }
 
