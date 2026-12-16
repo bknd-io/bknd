@@ -9,18 +9,18 @@
     "start": "waku start"
   },
   "dependencies": {
-    "react": "19.0.0",
-    "react-dom": "19.0.0",
-    "react-server-dom-webpack": "19.0.0",
-    "waku": "0.23.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-server-dom-webpack": "19.3.1",
+    "waku": "1.0.0-rc.7",
     "bknd": "file:../../app"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "4.1.10",
-    "@types/react": "19.1.8",
-    "@types/react-dom": "19.1.6",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
     "postcss": "^8.5.23",
-    "tailwindcss": "4.1.10",
+    "tailwindcss": "^4.3.5",
     "typescript": "^6.0.2"
   }
 }

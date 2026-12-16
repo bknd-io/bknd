@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { Miniflare } from "miniflare";
+import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { StorageR2Adapter } from "./StorageR2Adapter";
 import { adapterTestSuite } from "media/storage/adapters/adapter-test-suite";
 import path from "node:path";
@@ -12,11 +12,13 @@ afterAll(() => enableConsoleLog());
 
 let mf: Miniflare | undefined;
 describe("StorageR2Adapter", async () => {
-   mf = new Miniflare({
-      modules: true,
-      script: "export default { async fetch() { return new Response(null); } }",
-      r2Buckets: ["BUCKET"],
-   });
+   mf = new Miniflare(
+      convertV4MiniflareOptions({
+         modules: true,
+         script: "export default { async fetch() { return new Response(null); } }",
+         r2Buckets: ["BUCKET"],
+      }),
+   );
    const bucket = (await mf?.getR2Bucket("BUCKET")) as unknown as R2Bucket;
 
    test("test", () => {
