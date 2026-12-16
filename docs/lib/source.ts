@@ -10,9 +10,17 @@ const add_icons = {
    React: TbBrandReact,
 };
 
+const docsSource = docs.toFumadocsSource();
+const docsFiles = docsSource.files as unknown as
+   | typeof docsSource.files
+   | (() => typeof docsSource.files);
+
 export const source = loader({
    baseUrl: "/",
-   source: docs.toFumadocsSource(),
+   source: {
+      ...docsSource,
+      files: typeof docsFiles === "function" ? docsFiles() : docsFiles,
+   },
    pageTree: {
       // adds a badge to each page item in page tree
       attachFile,

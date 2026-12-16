@@ -1,9 +1,8 @@
-import type { Handle } from "@sveltejs/kit";
+import type { Handle } from "@sveltejs/kit/hooks";
 import { serve } from "bknd/adapter/sveltekit";
-import { env } from "$env/dynamic/private";
 import config from "../bknd.config";
 
-const bkndHandler = serve(config, env);
+const bkndHandler = serve(config, {});
 
 export const handle: Handle = async ({ event, resolve }) => {
   // Handle bknd API requests

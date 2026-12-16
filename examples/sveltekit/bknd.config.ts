@@ -1,4 +1,4 @@
-import type { SvelteKitBkndConfig } from "bknd/adapter/sveltekit";
+import type { RuntimeBkndConfig } from "bknd/adapter";
 import { em, entity, text, libsql } from "bknd";
 import { createClient } from "@libsql/client";
 
@@ -53,4 +53,4 @@ export default {
       ]);
     },
   },
-} as const satisfies SvelteKitBkndConfig;
+} as const satisfies RuntimeBkndConfig<Record<string, never>>;

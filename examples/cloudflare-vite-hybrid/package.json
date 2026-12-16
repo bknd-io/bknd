@@ -17,7 +17,7 @@
    "dependencies": {
       "@tailwindcss/vite": "^4.1.17",
       "bknd": "file:../../app", 
-      "hono": "4.10.6",
+      "hono": "^4.13.16",
       "react": "^19.1.0",
       "react-dom": "^19.1.0",
       "tailwindcss": "^4.1.17",

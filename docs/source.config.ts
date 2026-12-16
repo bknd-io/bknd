@@ -31,7 +31,9 @@ export default defineConfig({
             ...(rehypeCodeDefaultOptions.transformers ?? []),
             transformerTwoslash({
                typesCache: createFileSystemTypesCache(),
-            }),
+            }) as unknown as NonNullable<
+               typeof rehypeCodeDefaultOptions.transformers
+            >[number],
          ],
       },
    },
