@@ -1,4 +1,5 @@
-import type { RuntimeBkndConfig } from "bknd/adapter";
+import type { SvelteKitBkndConfig } from "bknd/adapter/sveltekit";
+import { DB_URL } from "$app/env/private";
 import { em, entity, text, libsql } from "bknd";
 import { createClient } from "@libsql/client";
 
@@ -12,7 +13,7 @@ const schema = em({
 export default {
   connection: libsql(
     createClient({
-      url: "file:data.db",
+      url: DB_URL,
     })
   ),
   config: {
@@ -53,4 +54,4 @@ export default {
       ]);
     },
   },
-} as const satisfies RuntimeBkndConfig<Record<string, never>>;
+} as const satisfies SvelteKitBkndConfig;

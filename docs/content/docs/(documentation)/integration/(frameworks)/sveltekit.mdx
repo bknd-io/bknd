@@ -36,22 +36,36 @@ bun add bknd
   [upgrade](https://nodejs.org/en/download/) if necessary.
 </Callout>
 
+First, declare your environment variables in `src/env.ts` using SvelteKit's [`defineEnvVars`](https://svelte.dev/docs/kit/environment-variables):
+
+```typescript title="src/env.ts"
+import { defineEnvVars } from "@sveltejs/kit/env";
+
+export const variables = defineEnvVars({
+  DB_URL: {
+    schema: (value) => value ?? "file:data.db",
+  },
+});
+```
+
 Now create a `bknd.config.ts` file in the root of your project:
 
 ```typescript title="bknd.config.ts"
 import type { SvelteKitBkndConfig } from "bknd/adapter/sveltekit";
+import { DB_URL } from "$app/env/private";
 
 export default {
   connection: {
-    url: "file:data.db",
+    url: DB_URL,
   },
 } satisfies SvelteKitBkndConfig;
 ```
 
-See [bknd.config.ts](/extending/config) for more information on how to configure bknd. The `SvelteKitBkndConfig` type extends the base config type with the following properties:
+See [bknd.config.ts](/extending/config) for more information on how to configure bknd. The `SvelteKitBkndConfig` type is the runtime config type with SvelteKit support:
 
 ```typescript
-export type SvelteKitBkndConfig<Env> = Pick<RuntimeBkndConfig<Env>, "adminOptions">;
+export type SvelteKitBkndConfig<Env = Record<string, string | undefined>> =
+  RuntimeBkndConfig<Env>;
 ```
 
 ## Serve the API
@@ -59,9 +73,9 @@ export type SvelteKitBkndConfig<Env> = Pick<RuntimeBkndConfig<Env>, "adminOption
 The SvelteKit adapter uses SvelteKit's hooks mechanism to handle API requests. Create a `src/hooks.server.ts` file:
 
 ```typescript title="src/hooks.server.ts"
-import type { Handle } from "@sveltejs/kit";
+import type { Handle } from "@sveltejs/kit/hooks";
 import { serve } from "bknd/adapter/sveltekit";
-import { env } from "$env/dynamic/private";
+import * as env from "$app/env/private";
 import config from "../bknd.config";
 
 const bkndHandler = serve(config, env);
@@ -83,8 +97,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 For more information about the connection object, refer to the [Database](/usage/database) guide.
 
 <Callout type="info">
-  The adapter uses `$env/dynamic/private` to access environment variables, making it runtime-agnostic
-  and compatible with any deployment target (Node.js, Bun, Cloudflare, etc.).
+  The adapter receives the environment variables so config functions can use them. In SvelteKit 3,
+  declare variables in `src/env.ts` and pass them from `$app/env/private`; the legacy
+  `$env/dynamic/private` module is deprecated.
 </Callout>
 
 ## Enabling the Admin UI
@@ -103,10 +118,11 @@ Then update your `bknd.config.ts` to configure the admin base path:
 
 ```typescript title="bknd.config.ts"
 import type { SvelteKitBkndConfig } from "bknd/adapter/sveltekit";
+import { DB_URL } from "$app/env/private";
 
 export default {
   connection: {
-    url: "file:data.db",
+    url: DB_URL,
   },
   adminOptions: {  // [!code highlight]
     adminBasepath: "/admin"  // [!code highlight]
@@ -117,9 +133,9 @@ export default {
 Finally, update your `hooks.server.ts` to also handle admin routes:
 
 ```typescript title="src/hooks.server.ts"
-import type { Handle } from "@sveltejs/kit";
+import type { Handle } from "@sveltejs/kit/hooks";
 import { serve } from "bknd/adapter/sveltekit";
-import { env } from "$env/dynamic/private";
+import * as env from "$app/env/private";
 import config from "../bknd.config";
 
 const bkndHandler = serve(config, env);
@@ -145,7 +161,7 @@ You can use the `getApp` function to access the bknd API in your server-side loa
 ```typescript title="src/routes/+page.server.ts"
 import type { PageServerLoad } from "./$types";
 import { getApp } from "bknd/adapter/sveltekit";
-import { env } from "$env/dynamic/private";
+import * as env from "$app/env/private";
 import config from "../../bknd.config";
 
 export const load: PageServerLoad = async () => {
@@ -184,7 +200,7 @@ To use authentication in your load functions, pass the request headers to the AP
 ```typescript title="src/routes/+page.server.ts"
 import type { PageServerLoad } from "./$types";
 import { getApp } from "bknd/adapter/sveltekit";
-import { env } from "$env/dynamic/private";
+import * as env from "$app/env/private";
 import config from "../../bknd.config";
 
 export const load: PageServerLoad = async ({ request }) => {

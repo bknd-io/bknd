@@ -11,9 +11,10 @@ bun run dev
 
 ## How it works
 
-1. **`bknd.config.ts`** - bknd configuration with database connection, schema, and seed data
-2. **`src/hooks.server.ts`** - Routes `/api/*` requests to bknd
-3. **`src/routes/+page.server.ts`** - Uses `getApp()` to fetch data server-side
+1. **`src/env.ts`** - Declares application environment variables for SvelteKit
+2. **`bknd.config.ts`** - bknd configuration with database connection, schema, and seed data
+3. **`src/hooks.server.ts`** - Routes `/api/*` requests to bknd
+4. **`src/routes/+page.server.ts`** - Uses `getApp()` to fetch data server-side
 
 ## API Endpoints
 
