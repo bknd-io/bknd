@@ -16,6 +16,7 @@ import type { Guard, GuardContext } from "auth/authorize/Guard";
 import type { WhereQuery } from "./WhereBuilder";
 import { JoinBuilder } from "./JoinBuilder";
 import { RepositoryResult, type RepositoryResultOptions } from "./RepositoryResult";
+import * as DataPermissions from "data/permissions";
 
 export type RepositoryQB = SelectQueryBuilder<any, any, any>;
 
@@ -61,6 +62,20 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
    private isHiddenForRead(entityName: string, field: string): boolean {
       const f = this.em.entity(entityName).getField(field);
       return typeof f !== "undefined" && f.isHidden("read");
+   }
+
+   // prefix every top-level filter key with `prefix.` so an RLS filter for a
+   // joined entity is applied under that entity's alias in the where clause
+   private prefixFilterKeys(filter: WhereQuery, prefix: string): WhereQuery {
+      const result: WhereQuery = {};
+      for (const [key, value] of Object.entries(filter)) {
+         if (key === "$or" || key === "$and") {
+            result[key] = this.prefixFilterKeys(value as WhereQuery, prefix);
+         } else {
+            result[`${prefix}.${key}` as any] = value;
+         }
+      }
+      return result;
    }
 
    getValidOptions(options?: Partial<RepoQuery>, opts?: { skipHiddenValidation?: boolean }): RepoQuery {
@@ -285,6 +300,29 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
          qb = WhereBuilder.addClause(qb, config.rlsFilter);
       }
 
+      // apply joined-entity RLS filters as independent outer AND clauses,
+      // so a where clause on a joined alias cannot act as a predicate oracle
+      // over related rows outside the caller's read scope
+      if (!ignore.includes("where") && config?.guard && config?.c && options.join && options.join.length > 0) {
+         for (const join of options.join) {
+            const relation = this.em.relationOf(entity.name, join);
+            if (!relation) continue;
+            const other = relation.other(entity);
+
+            // verify the caller has read access on the joined entity
+            config.guard.granted(DataPermissions.entityRead, config.c, {
+               entity: other.entity.name,
+            });
+
+            const { filter } = config.guard.filters(DataPermissions.entityRead, config.c, {
+               entity: other.entity.name,
+            });
+            if (filter) {
+               qb = WhereBuilder.addClause(qb, this.prefixFilterKeys(filter, join));
+            }
+         }
+      }
+
       if (!ignore.includes("limit")) {
          qb = qb.limit(options.limit ?? defaults.limit);
          if (!ignore.includes("offset")) qb = qb.offset(options.offset ?? defaults.offset);
@@ -398,7 +436,10 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
          },
       };
 
-      return this.cloneFor(newEntity).findMany(findManyOptions, config) as any;
+      return this.cloneFor(newEntity).findMany(findManyOptions, {
+         ...config,
+         skipHiddenValidation: true,
+      }) as any;
    }
 
    async count(

@@ -1,5 +1,5 @@
 import { readFile, readdir, realpath, stat, unlink, writeFile } from "node:fs/promises";
-import { resolve, sep } from "node:path";
+import { dirname, resolve, sep } from "node:path";
 import type { FileBody, FileListObject, FileMeta, FileUploadPayload } from "bknd";
 import { StorageAdapter, guessMimeType } from "bknd";
 import { parse, s, isFile } from "bknd/utils";
@@ -28,7 +28,9 @@ export class StorageLocalAdapter extends StorageAdapter {
       try {
          this._rootRealpath = await realpath(this.rootPath);
       } catch {
-         this._rootRealpath = this.rootPath;
+         // Do not cache a lexical fallback: the directory may be created
+         // (or replaced by a symlink) later, so retry on the next call.
+         return this.rootPath;
       }
       return this._rootRealpath;
    }
@@ -36,9 +38,31 @@ export class StorageLocalAdapter extends StorageAdapter {
    private async resolveKey(key: string): Promise<string> {
       const root = await this.getRootRealpath();
       const resolved = resolve(root, key);
-      if (resolved !== root && !resolved.startsWith(root + sep)) {
+
+      // Lexical containment check (catches `..` traversal before symlink resolution)
+      if (root !== "/" && resolved !== root && !resolved.startsWith(root + sep)) {
          throw new Error(`Path traversal detected: ${key}`);
       }
+
+      // Resolve symlinks in the candidate path so a symlink inside the
+      // storage root cannot escape containment.
+      let resolvedReal: string;
+      try {
+         resolvedReal = await realpath(resolved);
+      } catch {
+         // Path does not exist yet (e.g. new file upload) — check parent instead.
+         try {
+            resolvedReal = await realpath(dirname(resolved));
+         } catch {
+            resolvedReal = resolved;
+         }
+      }
+
+      // Symlink containment: the real resolved path must be under root.
+      if (root !== "/" && resolvedReal !== root && !resolvedReal.startsWith(root + sep)) {
+         throw new Error(`Path traversal detected via symlink: ${key}`);
+      }
+
       return resolved;
    }
 

@@ -431,6 +431,13 @@ export class DataController extends Controller {
             const { entity: newEntity } = this.em
                .repository(entity)
                .getEntityByReference(reference);
+            // verify the parent row itself is readable under the parent entity's RLS filter
+            const parentFilter = this.ctx.guard.filters(DataPermissions.entityRead, c, { entity });
+            const { data: parentRow } = await this.em.repository(entity).findId(id);
+            if (parentRow) {
+               parentFilter.matches(parentRow, { throwOnError: true });
+            }
+
 
             const { filter } = this.ctx.guard.filters(DataPermissions.entityRead, c, {
                entity: newEntity.name,

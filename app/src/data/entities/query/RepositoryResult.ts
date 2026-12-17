@@ -46,14 +46,18 @@ export class RepositoryResult<T = EntityData[]> extends Result<T> {
 
       if (includeCounts) {
          const selector = (as = "count") => this.conn.kysely.fn.countAll<number>().as(as);
-         const countQuery = qb
+         // Derive both count and total from the (already RLS-filtered) query builder
+         // so `meta.total` does not leak the full table row count beyond the
+         // caller's read scope (same class of disclosure as issue #423).
+         const base = qb
             .clearSelect()
             .select(selector())
             .clearLimit()
             .clearOffset()
             .clearGroupBy()
             .clearOrderBy();
-         const totalQuery = this.conn.kysely.selectFrom(this.entity.name).select(selector());
+         const countQuery = base;
+         const totalQuery = base;
 
          const compiled = qb.compile();
          this.options.beforeExecute?.(compiled);

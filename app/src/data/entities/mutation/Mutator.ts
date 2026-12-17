@@ -235,7 +235,7 @@ export class Mutator<
       if (options?.where) {
          // @todo: add tests for aliased fields in where
          const invalid = WhereBuilder.getPropertyNames(options.where).filter((field) => {
-            return typeof entity.getField(field) === "undefined";
+            return this.isHiddenForRead(entity.name, field) || typeof entity.getField(field) === "undefined";
          });
 
          if (invalid.length > 0) {
@@ -246,6 +246,11 @@ export class Mutator<
       }
 
       return validated;
+   }
+
+   private isHiddenForRead(entityName: string, field: string): boolean {
+      const f = this.em.entity(entityName).getField(field);
+      return typeof f !== "undefined" && f.isHidden("read");
    }
 
    private appendWhere<QB extends MutatorUpdateOrDelete>(
@@ -261,7 +266,7 @@ export class Mutator<
       if (_where) {
          // @todo: add tests for aliased fields in where
          const invalid = WhereBuilder.getPropertyNames(_where).filter((field) => {
-            return typeof entity.getField(field) === "undefined";
+            return this.isHiddenForRead(entity.name, field) || typeof entity.getField(field) === "undefined";
          });
 
          if (invalid.length > 0) {

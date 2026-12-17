@@ -1,4 +1,5 @@
 import { Tool, getPath, s } from "bknd/utils";
+import * as SystemPermissions from "modules/permissions";
 import {
    McpSchemaHelper,
    mcpSchemaSymbol,
@@ -33,6 +34,16 @@ export const $schema = <
             }),
          },
          async (params, ctx: AppToolHandlerCtx) => {
+            const module = node.instancePath[0] as string;
+            await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configRead, {
+               module,
+            });
+            if (params.secrets) {
+               await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configReadSecrets, {
+                  module,
+               });
+            }
+
             const configs = ctx.context.app.toJSON(params.secrets);
             const value = getPath(configs, node.instancePath);
 
@@ -59,6 +70,10 @@ export const $schema = <
             const { value, return_config, secrets } = params;
             const [module_name, ...rest] = node.instancePath;
             const manager = mcp.getManager(ctx);
+
+            await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configWrite, {
+               module: module_name as string,
+            });
 
             await manager.mutateConfigSafe(module_name as any).overwrite(rest, value);
 

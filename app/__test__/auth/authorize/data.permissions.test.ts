@@ -201,10 +201,15 @@ describe("data permissions", async () => {
       });
 
       it("read many by reference", async () => {
-         const res = await app.server.request("/api/data/entity/posts/1/comments");
+         // parent matches RLS filter (users_id IS NULL) => children are readable
+         const res = await app.server.request("/api/data/entity/posts/3/comments");
          const data = await res.json().then((r: any) => r.data);
          expect(res.status).toBe(200);
-         expect(data).toEqual(results.comments.filter((c: any) => c.posts_id === 1));
+         expect(data).toEqual(results.comments.filter((c: any) => c.posts_id === 3));
+
+         // parent does NOT match RLS filter (users_id IS NOT NULL) => 403
+         const res2 = await app.server.request("/api/data/entity/posts/1/comments");
+         expect(res2.status).toBe(403);
       });
 
       it("mutation create one", async () => {
@@ -246,7 +251,9 @@ describe("data permissions", async () => {
       });
 
       it("mutation update many", async () => {
-         // update many: not allowed
+         // update many: user where (users_id IS NOT NULL) contradicts the RLS filter
+         // (users_id IS NULL). With correct AND semantics, no rows match and nothing
+         // is updated. This proves RLS is ANDed with the user where, not merged/overridden.
          const res = await app.server.request("/api/data/entity/posts", {
             method: "PATCH",
             headers: {
@@ -254,26 +261,24 @@ describe("data permissions", async () => {
             },
             body: JSON.stringify({
                update: { content: "post 4" },
-               where: { users_id: { $isnull: 1 } },
+               where: { users_id: { $isnull: 0 } },
             }),
          });
-         expect(res.status).toBe(200); // because filtered
-         const _data = await res.json().then((r: any) => r.data.map((p: any) => p.users_id));
-         expect(_data.every((u: any) => u === null)).toBe(true);
+         expect(res.status).toBe(200);
+         const updated = await res.json().then((r: any) => r.data);
+         expect(updated).toEqual([]);
 
-         // verify
-         const data = await app.em
-            .repo("posts")
-            .findMany({ select: ["content", "users_id"] })
-            .then((r) => r.data);
+         // verify: post3 (null users_id, content "post 3 (updated)") was not changed to "post 4"
+         const post3 = results.posts[2];
+         const { data: post3Data } = await app.em.repo("posts").findId(post3.id);
+         expect(post3Data.content).toBe("post 3 (updated)");
 
-         // expect non null users_id to not have content "post 4"
+         // non-null rows were not updated either
+         const all = await app.em.repo("posts").findMany({
+            select: ["content", "users_id"],
+         });
          expect(
-            data.filter((p: any) => p.users_id !== null).every((p: any) => p.content !== "post 4"),
-         ).toBe(true);
-         // expect null users_id to have content "post 4"
-         expect(
-            data.filter((p: any) => p.users_id === null).every((p: any) => p.content === "post 4"),
+            all.data.filter((p: any) => p.users_id !== null).every((p: any) => p.content !== "post 4"),
          ).toBe(true);
       });
 
@@ -322,6 +327,126 @@ describe("data permissions", async () => {
             .findMany()
             .then((r) => r.data);
          expect(remaining.every((p: any) => p.users_id !== null)).toBe(true);
+      });
+
+      it("fn/count applies RLS filter", async () => {
+         const countUser = await app.createUser({
+            email: "count@test.com",
+            password: "password",
+         });
+         await app.em.mutator("posts").insertMany([
+            { content: "count-visible", users_id: null },
+            { content: "count-hidden", users_id: countUser.id },
+         ]);
+
+         // count without where: only RLS-visible rows (users_id IS NULL)
+         let res = await app.server.request("/api/data/entity/posts/fn/count", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+         });
+         expect(res.status).toBe(200);
+         let { count: _count } = await res.json();
+         expect(_count).toBe(1);
+
+         // count with where matching a non-RLS row: RLS ANDs with user where => 0
+         res = await app.server.request("/api/data/entity/posts/fn/count", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ users_id: { $isnull: 0 } }),
+         });
+         expect(res.status).toBe(200);
+         ({ count: _count } = await res.json());
+         expect(_count).toBe(0);
+      });
+
+      it("fn/exists applies RLS filter", async () => {
+         const existsUser = await app.createUser({
+            email: "exists@test.com",
+            password: "password",
+         });
+         await app.em.mutator("posts").insertOne({
+            content: "exists-visible",
+            users_id: null,
+         });
+
+         // exists for an RLS-visible row
+         let res = await app.server.request("/api/data/entity/posts/fn/exists", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ users_id: { $isnull: 1 } }),
+         });
+         expect(res.status).toBe(200);
+         let { exists: _exists } = await res.json();
+         expect(_exists).toBe(true);
+
+         // exists for a non-RLS row: false (RLS ANDs with user where)
+         res = await app.server.request("/api/data/entity/posts/fn/exists", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ users_id: { $isnull: 0 } }),
+         });
+         expect(res.status).toBe(200);
+         ({ exists: _exists } = await res.json());
+         expect(_exists).toBe(false);
+      });
+
+      it("top-level $or cannot bypass RLS filter", async () => {
+         const orUser = await app.createUser({
+            email: "or@test.com",
+            password: "password",
+         });
+         await app.em.mutator("posts").insertOne({
+            content: "or-bypass",
+            users_id: orUser.id,
+         });
+
+         // $or on a column not in the RLS filter.
+         // Before the fix: WHERE (<rls>) OR (<attacker>) => row leaked.
+         // After the fix: WHERE (<user>) AND (<rls>) => row excluded.
+         const res = await app.server.request(
+            "/api/data/entity/posts?where=" +
+               encodeURIComponent(JSON.stringify({ $or: { content: "or-bypass" } })),
+         );
+         expect(res.status).toBe(200);
+         const data = await res.json().then((r: any) => r.data);
+         expect(data).toEqual([]);
+      });
+
+      it("hidden read fields are rejected in where", async () => {
+         const hiddenApp = await makeApp({
+            data: proto.em(
+               { posts: proto.entity("posts", { title: proto.text(), secret: proto.text({ hidden: true }) }) },
+               ({ relation }, { posts }) => {},
+            ).toJSON(),
+            auth: {
+               enabled: true,
+               jwt: { secret: "secret" },
+               guard: { enabled: true },
+               roles: {
+                  guest: {
+                     is_default: true,
+                     permissions: [
+                        { permission: "system.access.api" },
+                        { permission: "data.entity.read" },
+                     ],
+                  },
+               },
+            },
+         });
+         await hiddenApp.build();
+
+         await hiddenApp.em.mutator("posts").insertOne({
+            title: "visible",
+            secret: "hidden-value",
+         });
+
+         // filtering by a hidden field must be rejected
+         const res = await hiddenApp.server.request(
+            "/api/data/entity/posts?where=" +
+               encodeURIComponent(JSON.stringify({ secret: { $eq: "hidden-value" } })),
+         );
+         expect(res.status).toBe(422);
       });
    });
 });
