@@ -2,10 +2,12 @@ import type { Entity, EntityData } from "../Entity";
 import type { EntityManager } from "../EntityManager";
 import { Result, type ResultJSON, type ResultOptions } from "../Result";
 import type { Compilable, SelectQueryBuilder } from "kysely";
+import { WhereBuilder, type WhereQuery } from "./WhereBuilder";
 import { $console, ensureInt } from "bknd/utils";
 
 export type RepositoryResultOptions = ResultOptions & {
    silent?: boolean;
+   rlsFilter?: WhereQuery;
 };
 
 export type RepositoryResultJSON<T = EntityData[]> = ResultJSON<T>;
@@ -46,18 +48,23 @@ export class RepositoryResult<T = EntityData[]> extends Result<T> {
 
       if (includeCounts) {
          const selector = (as = "count") => this.conn.kysely.fn.countAll<number>().as(as);
-         // Derive both count and total from the (already RLS-filtered) query builder
-         // so `meta.total` does not leak the full table row count beyond the
-         // caller's read scope (same class of disclosure as issue #423).
-         const base = qb
+         // count: rows matching the full filtered query (user where + RLS, pagination cleared)
+         const countQuery = qb
             .clearSelect()
             .select(selector())
             .clearLimit()
             .clearOffset()
             .clearGroupBy()
             .clearOrderBy();
-         const countQuery = base;
-         const totalQuery = base;
+         // total: rows visible to this caller under RLS only — no user where, no joins,
+         // no pagination. Bounded by the RLS scope so it cannot leak full-table counts.
+         const totalBase = this.conn.kysely.selectFrom(this.entity.name).select(selector());
+         const totalQuery = (this.options as RepositoryResultOptions).rlsFilter
+            ? WhereBuilder.addClause(
+                 totalBase,
+                 (this.options as RepositoryResultOptions).rlsFilter!,
+              )
+            : totalBase;
 
          const compiled = qb.compile();
          this.options.beforeExecute?.(compiled);

@@ -395,7 +395,11 @@ export class DataController extends Controller {
             const id_name = this.em.entity(entity).getPrimaryField().name;
             const result = await this.em
                .repository(entity)
-               .findOne({ [id_name]: id }, options, { rlsFilter: filter, guard: this.ctx.guard, c });
+               .findOne({ [id_name]: id }, options, {
+                  rlsFilter: filter,
+                  guard: this.ctx.guard,
+                  c,
+               });
 
             return c.json(result, { status: result.data ? 200 : 404 });
          },
@@ -432,12 +436,15 @@ export class DataController extends Controller {
                .repository(entity)
                .getEntityByReference(reference);
             // verify the parent row itself is readable under the parent entity's RLS filter
-            const parentFilter = this.ctx.guard.filters(DataPermissions.entityRead, c, { entity });
+            const parentFilter = this.ctx.guard.filters(DataPermissions.entityRead, c, {
+               entity,
+               id,
+            });
             const { data: parentRow } = await this.em.repository(entity).findId(id);
-            if (parentRow) {
-               parentFilter.matches(parentRow, { throwOnError: true });
+            if (!parentRow) {
+               return this.notFound(c);
             }
-
+            parentFilter.matches(parentRow, { throwOnError: true });
 
             const { filter } = this.ctx.guard.filters(DataPermissions.entityRead, c, {
                entity: newEntity.name,
@@ -445,11 +452,13 @@ export class DataController extends Controller {
                reference,
             });
 
-            const result = await this.em.repository(entity).findManyByReference(id, reference, options, {
-               rlsFilter: filter,
-               guard: this.ctx.guard,
-               c,
-            });
+            const result = await this.em
+               .repository(entity)
+               .findManyByReference(id, reference, options, {
+                  rlsFilter: filter,
+                  guard: this.ctx.guard,
+                  c,
+               });
 
             return c.json(result, { status: result.data ? 200 : 404 });
          },
@@ -622,8 +631,13 @@ export class DataController extends Controller {
 
             // if it has filters attached, fetch entry and make the check
             if (fns.filters.length > 0) {
-               const { data } = await this.em.repository(entity).findId(id);
-               fns.matches(data, { throwOnError: true });
+               const _entity = this.em.entity(entity);
+               const idName = _entity.getPrimaryField().name;
+               const allFields = _entity.fields.map((f) => f.name);
+               const result = await this.em
+                  .repository(entity)
+                  .findOne({ [idName]: id }, { select: allFields }, { validate: false });
+               fns.matches(result.data, { throwOnError: true });
             }
 
             const result = await this.em.mutator(entity).updateOne(id, body);
@@ -657,8 +671,13 @@ export class DataController extends Controller {
 
             // if it has filters attached, fetch entry and make the check
             if (fns.filters.length > 0) {
-               const { data } = await this.em.repository(entity).findId(id);
-               fns.matches(data, { throwOnError: true });
+               const _entity = this.em.entity(entity);
+               const idName = _entity.getPrimaryField().name;
+               const allFields = _entity.fields.map((f) => f.name);
+               const result = await this.em
+                  .repository(entity)
+                  .findOne({ [idName]: id }, { select: allFields }, { validate: false });
+               fns.matches(result.data, { throwOnError: true });
             }
 
             const result = await this.em.mutator(entity).deleteOne(id);

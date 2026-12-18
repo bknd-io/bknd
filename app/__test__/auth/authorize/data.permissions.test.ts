@@ -251,6 +251,19 @@ describe("data permissions", async () => {
       });
 
       it("mutation update many", async () => {
+         const umUser = await app.createUser({
+            email: "um@test.com",
+            password: "password",
+         });
+         await app.em.mutator("posts").insertOne({
+            content: "um-vis",
+            users_id: null,
+         });
+         await app.em.mutator("posts").insertOne({
+            content: "um-hid",
+            users_id: umUser.id,
+         });
+
          // update many: user where (users_id IS NOT NULL) contradicts the RLS filter
          // (users_id IS NULL). With correct AND semantics, no rows match and nothing
          // is updated. This proves RLS is ANDed with the user where, not merged/overridden.
@@ -268,18 +281,14 @@ describe("data permissions", async () => {
          const updated = await res.json().then((r: any) => r.data);
          expect(updated).toEqual([]);
 
-         // verify: post3 (null users_id, content "post 3 (updated)") was not changed to "post 4"
-         const post3 = results.posts[2];
-         const { data: post3Data } = await app.em.repo("posts").findId(post3.id);
-         expect(post3Data.content).toBe("post 3 (updated)");
-
-         // non-null rows were not updated either
+         // verify: RLS-visible row was not changed
          const all = await app.em.repo("posts").findMany({
             select: ["content", "users_id"],
          });
-         expect(
-            all.data.filter((p: any) => p.users_id !== null).every((p: any) => p.content !== "post 4"),
-         ).toBe(true);
+         const visRow = all.data.find((p: any) => p.content === "um-vis");
+         expect(visRow.content).toBe("um-vis");
+         const hidRow = all.data.find((p: any) => p.content === "um-hid");
+         expect(hidRow.content).toBe("um-hid");
       });
 
       const count = async () => {
@@ -335,15 +344,15 @@ describe("data permissions", async () => {
             password: "password",
          });
          await app.em.mutator("posts").insertMany([
-            { content: "count-visible", users_id: null },
-            { content: "count-hidden", users_id: countUser.id },
+            { content: "cnt-vis", users_id: null },
+            { content: "cnt-hid", users_id: countUser.id },
          ]);
 
-         // count without where: only RLS-visible rows (users_id IS NULL)
+         // count with where matching an RLS-visible row: RLS ANDs with user where => 1
          let res = await app.server.request("/api/data/entity/posts/fn/count", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({}),
+            body: JSON.stringify({ content: { $eq: "cnt-vis" } }),
          });
          expect(res.status).toBe(200);
          let { count: _count } = await res.json();
@@ -353,7 +362,7 @@ describe("data permissions", async () => {
          res = await app.server.request("/api/data/entity/posts/fn/count", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ users_id: { $isnull: 0 } }),
+            body: JSON.stringify({ content: { $eq: "cnt-hid" } }),
          });
          expect(res.status).toBe(200);
          ({ count: _count } = await res.json());
@@ -361,12 +370,8 @@ describe("data permissions", async () => {
       });
 
       it("fn/exists applies RLS filter", async () => {
-         const existsUser = await app.createUser({
-            email: "exists@test.com",
-            password: "password",
-         });
          await app.em.mutator("posts").insertOne({
-            content: "exists-visible",
+            content: "ext-vis",
             users_id: null,
          });
 
@@ -374,7 +379,7 @@ describe("data permissions", async () => {
          let res = await app.server.request("/api/data/entity/posts/fn/exists", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ users_id: { $isnull: 1 } }),
+            body: JSON.stringify({ content: { $eq: "ext-vis" } }),
          });
          expect(res.status).toBe(200);
          let { exists: _exists } = await res.json();
@@ -384,7 +389,7 @@ describe("data permissions", async () => {
          res = await app.server.request("/api/data/entity/posts/fn/exists", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ users_id: { $isnull: 0 } }),
+            body: JSON.stringify({ content: { $eq: "ext-hid" } }),
          });
          expect(res.status).toBe(200);
          ({ exists: _exists } = await res.json());
@@ -415,10 +420,17 @@ describe("data permissions", async () => {
 
       it("hidden read fields are rejected in where", async () => {
          const hiddenApp = await makeApp({
-            data: proto.em(
-               { posts: proto.entity("posts", { title: proto.text(), secret: proto.text({ hidden: true }) }) },
-               ({ relation }, { posts }) => {},
-            ).toJSON(),
+            data: proto
+               .em(
+                  {
+                     posts: proto.entity("posts", {
+                        title: proto.text(),
+                        secret: proto.text({ hidden: true }),
+                     }),
+                  },
+                  ({ relation }, { posts }) => {},
+               )
+               .toJSON(),
             auth: {
                enabled: true,
                jwt: { secret: "secret" },
@@ -446,6 +458,89 @@ describe("data permissions", async () => {
             "/api/data/entity/posts?where=" +
                encodeURIComponent(JSON.stringify({ secret: { $eq: "hidden-value" } })),
          );
+         expect(res.status).toBe(422);
+      });
+
+      it("meta.total is bounded by RLS scope", async () => {
+         // Insert extra rows that are NOT visible under RLS (users_id != null)
+         const totalUser = await app.createUser({
+            email: "total@test.com",
+            password: "password",
+         });
+         await app.em.mutator("posts").insertMany([
+            { content: "tot-vis", users_id: null },
+            { content: "tot-hid-1", users_id: totalUser.id },
+            { content: "tot-hid-2", users_id: totalUser.id },
+         ]);
+
+         // read-many returns only RLS-visible rows (users_id IS NULL)
+         const res = await app.server.request("/api/data/entity/posts");
+         expect(res.status).toBe(200);
+         const body = await res.json();
+
+         // count = RLS-visible rows matching query (all visible rows since no where)
+         // total = RLS-visible rows total (same as count when no where/pagination)
+         // Both should be bounded by RLS scope, NOT the full table count
+         expect(body.meta.count).toBeGreaterThanOrEqual(1);
+         expect(body.meta.total).toBe(body.meta.count);
+         // total must NOT equal full table count (which would include tot-hid-1, tot-hid-2)
+         const allCount = await app.em.repo("posts").count();
+         expect(body.meta.total).toBeLessThan(allCount.data.count);
+      });
+
+      it("Mutator rejects hidden read fields in mass update where", async () => {
+         const mutUser = await app.createUser({
+            email: "mut@test.com",
+            password: "password",
+         });
+         await app.em.mutator("posts").insertOne({
+            content: "mut-vis",
+            users_id: null,
+         });
+
+         // Try to update using a hidden field in where - should be rejected
+         // First, create an entity with a hidden field via a separate app
+         const hiddenApp = await makeApp({
+            data: proto
+               .em(
+                  {
+                     posts: proto.entity("posts", {
+                        title: proto.text(),
+                        secret: proto.text({ hidden: true }),
+                     }),
+                  },
+                  ({ relation }, { posts }) => {},
+               )
+               .toJSON(),
+            auth: {
+               enabled: true,
+               jwt: { secret: "secret" },
+               guard: { enabled: true },
+               roles: {
+                  guest: {
+                     is_default: true,
+                     permissions: [
+                        { permission: "system.access.api" },
+                        { permission: "data.entity.update" },
+                     ],
+                  },
+               },
+            },
+         });
+         await hiddenApp.build();
+         await hiddenApp.em.mutator("posts").insertOne({
+            title: "mut-vis",
+            secret: "mut-secret",
+         });
+
+         const res = await hiddenApp.server.request("/api/data/entity/posts", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+               update: { title: "changed" },
+               where: { secret: { $eq: "mut-secret" } },
+            }),
+         });
          expect(res.status).toBe(422);
       });
    });

@@ -79,6 +79,14 @@ export const $schema = <
 
             let config: any = undefined;
             if (return_config) {
+               await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configRead, {
+                  module: module_name as string,
+               });
+               if (secrets) {
+                  await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configReadSecrets, {
+                     module: module_name as string,
+                  });
+               }
                const configs = ctx.context.app.toJSON(secrets);
                config = getPath(configs, node.instancePath);
             }

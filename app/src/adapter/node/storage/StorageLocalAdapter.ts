@@ -1,4 +1,4 @@
-import { readFile, readdir, realpath, stat, unlink, writeFile } from "node:fs/promises";
+import { lstat, readFile, readdir, realpath, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import type { FileBody, FileListObject, FileMeta, FileUploadPayload } from "bknd";
 import { StorageAdapter, guessMimeType } from "bknd";
@@ -44,18 +44,33 @@ export class StorageLocalAdapter extends StorageAdapter {
          throw new Error(`Path traversal detected: ${key}`);
       }
 
-      // Resolve symlinks in the candidate path so a symlink inside the
-      // storage root cannot escape containment.
       let resolvedReal: string;
       try {
          resolvedReal = await realpath(resolved);
       } catch {
-         // Path does not exist yet (e.g. new file upload) — check parent instead.
+         // Path does not exist yet (new file upload).
+         // Check parent directory containment via realpath.
+         let parentReal: string;
          try {
-            resolvedReal = await realpath(dirname(resolved));
+            parentReal = await realpath(dirname(resolved));
          } catch {
-            resolvedReal = resolved;
+            throw new Error(`Path traversal detected: ${key}`);
          }
+         if (root !== "/" && parentReal !== root && !parentReal.startsWith(root + sep)) {
+            throw new Error(`Path traversal detected: ${key}`);
+         }
+         // Reject if the final component is a symlink (including dangling symlinks)
+         try {
+            const lst = await lstat(resolved);
+            if (lst.isSymbolicLink()) {
+               throw new Error(`Path traversal detected via symlink: ${key}`);
+            }
+         } catch (e: any) {
+            // ENOENT = path doesn't exist — good for a new file upload.
+            // Any other error is unexpected.
+            if (e?.code !== "ENOENT") throw e;
+         }
+         resolvedReal = resolved;
       }
 
       // Symlink containment: the real resolved path must be under root.
@@ -63,7 +78,7 @@ export class StorageLocalAdapter extends StorageAdapter {
          throw new Error(`Path traversal detected via symlink: ${key}`);
       }
 
-      return resolved;
+      return resolvedReal;
    }
 
    getSchema() {
@@ -77,20 +92,25 @@ export class StorageLocalAdapter extends StorageAdapter {
    async listObjects(prefix?: string): Promise<FileListObject[]> {
       const root = await this.getRootRealpath();
       const files = await readdir(root);
-      const fileStats = await Promise.all(
+      const results = await Promise.all(
          files
             .filter((file) => !prefix || file.startsWith(prefix))
             .map(async (file) => {
-               const filePath = await this.resolveKey(file);
-               const stats = await stat(filePath);
-               return {
-                  key: file,
-                  last_modified: stats.mtime,
-                  size: stats.size,
-               };
+               try {
+                  const filePath = await this.resolveKey(file);
+                  const stats = await stat(filePath);
+                  return {
+                     key: file,
+                     last_modified: stats.mtime,
+                     size: stats.size,
+                  };
+               } catch {
+                  // Skip entries that escape containment (e.g. symlinks pointing outside root)
+                  return null;
+               }
             }),
       );
-      return fileStats;
+      return results.filter(Boolean) as FileListObject[];
    }
 
    private async computeEtag(body: FileBody): Promise<string> {
