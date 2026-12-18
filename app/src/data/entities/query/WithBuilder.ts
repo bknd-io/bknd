@@ -5,6 +5,10 @@ import type { RepoQuery } from "data/server/query";
 import { InvalidSearchParamsException } from "data/errors";
 import type { Entity, EntityManager, RepositoryQB } from "data/entities";
 import { $console } from "bknd/utils";
+import type { Guard } from "auth/authorize/Guard";
+import type { GuardContext } from "auth/authorize/Guard";
+import type { WhereQuery } from "./WhereBuilder";
+import * as DataPermissions from "data/permissions";
 
 export class WithBuilder {
    static addClause(
@@ -12,6 +16,8 @@ export class WithBuilder {
       qb: RepositoryQB,
       entity: Entity,
       withs: RepoQuery["with"],
+      guard?: Guard,
+      c?: GuardContext,
    ) {
       if (!withs || !isObject(withs)) {
          $console.warn(`'withs' undefined or invalid, given: ${JSON.stringify(withs)}`);
@@ -34,17 +40,34 @@ export class WithBuilder {
          }
 
          const other = relation.other(entity);
+
+         // enforce read access + RLS for the related entity before expanding the subquery
+         if (guard && c) {
+            guard.granted(DataPermissions.entityRead, c, { entity: other.entity.name });
+         }
+
+         let rlsFilter: WhereQuery | undefined;
+         if (guard && c) {
+            const { filter } = guard.filters(DataPermissions.entityRead, c, {
+               entity: other.entity.name,
+            });
+            rlsFilter = filter;
+         }
+
          newQb = newQb.select((eb) => {
             let subQuery = relation.buildWith(entity, ref)(eb);
             if (query) {
                subQuery = em.repo(other.entity).addOptionsToQueryBuilder(subQuery, query as any, {
                   ignore: ["with", cardinality === 1 ? "limit" : undefined].filter(Boolean) as any,
                   alias: other.reference,
+                  rlsFilter,
+                  guard,
+                  c,
                });
             }
 
             if (query.with) {
-               subQuery = WithBuilder.addClause(em, subQuery, other.entity, query.with as any);
+               subQuery = WithBuilder.addClause(em, subQuery, other.entity, query.with as any, guard, c);
             }
 
             return jsonFrom(subQuery).as(other.reference);

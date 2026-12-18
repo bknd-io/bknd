@@ -22,6 +22,13 @@ export class MediaController extends Controller {
       return this.media.storage;
    }
 
+   private validateFilename(filename: string | undefined): string {
+      if (!filename || filename.includes("/") || filename.includes("\\") || filename === "." || filename === "..") {
+         throw new Error("Invalid file name");
+      }
+      return filename;
+   }
+
    override getController() {
       // @todo: multiple providers?
       // @todo: implement range requests
@@ -57,11 +64,12 @@ export class MediaController extends Controller {
             if (!filename) {
                throw new Error("No file name provided");
             }
+            const safeFilename = this.validateFilename(filename);
 
             await this.getStorage().emgr.emit(
-               new StorageEvents.FileAccessEvent({ name: filename }),
+               new StorageEvents.FileAccessEvent({ name: safeFilename }),
             );
-            const res = await this.getStorageAdapter().getObject(filename, c.req.raw.headers);
+            const res = await this.getStorageAdapter().getObject(safeFilename, c.req.raw.headers);
 
             const headers = new Headers(res.headers);
             headers.set("Cache-Control", "public, max-age=31536000, immutable");
@@ -87,7 +95,8 @@ export class MediaController extends Controller {
             if (!filename) {
                throw new Error("No file name provided");
             }
-            await this.getStorage().deleteFile(filename);
+            const safeFilename = this.validateFilename(filename);
+            await this.getStorage().deleteFile(safeFilename);
 
             return c.json({ message: "File deleted" });
          },
@@ -152,6 +161,7 @@ export class MediaController extends Controller {
          permission(MediaPermissions.uploadFile, {}),
          async (c) => {
             const reqname = c.req.param("filename");
+            if (reqname) this.validateFilename(reqname);
 
             const body = await getFileFromContext(c);
             if (!body) {
@@ -223,7 +233,9 @@ export class MediaController extends Controller {
                const { overwrite } = c.req.valid("query");
                const {
                   data: { count },
-               } = await this.media.em.repository(media_entity).count(mediaRef);
+               } = await this.media.em.repository(media_entity).count(mediaRef, {
+                  skipHiddenValidation: true,
+               });
 
                // if there are more than or equal to max items
                if (count >= max_items) {
@@ -245,15 +257,18 @@ export class MediaController extends Controller {
                   }
 
                   // collect items to delete
-                  const deleteRes = await this.media.em.repo(media_entity).findMany({
-                     select: ["path"],
-                     where: mediaRef,
+                  const deleteRes = await this.media.em.repo(media_entity).findMany(
+                     {
+                        select: ["path"],
+                        where: mediaRef,
                      sort: {
                         by: "id",
                         dir: "asc",
                      },
-                     limit: count - max_items + 1,
-                  });
+                        limit: count - max_items + 1,
+                     },
+                     { skipHiddenValidation: true },
+                  );
 
                   if (deleteRes.data && deleteRes.data.length > 0) {
                      deleteRes.data.map((item) => paths_to_delete.push(item.path));
@@ -264,7 +279,9 @@ export class MediaController extends Controller {
             // check if entity exists in database
             const {
                data: { exists },
-            } = await this.media.em.repository(entity).exists({ id: entity_id });
+            } = await this.media.em.repository(entity).exists({ id: entity_id }, {
+               skipHiddenValidation: true,
+            });
             if (!exists) {
                return c.json(
                   { error: `Entity "${entity_name}" with ID "${entity_id}" doesn't exist found` },

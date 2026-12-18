@@ -220,6 +220,10 @@ export class Authenticator<
       return this.strategies;
    }
 
+   get jwtSecret(): string {
+      return this.config.jwt.secret;
+   }
+
    strategy<
       StrategyName extends keyof Strategies,
       Strat extends AuthStrategy = Strategies[StrategyName],

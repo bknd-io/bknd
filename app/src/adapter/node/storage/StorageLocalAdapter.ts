@@ -1,4 +1,5 @@
-import { readFile, readdir, stat, unlink, writeFile } from "node:fs/promises";
+import { lstat, readFile, readdir, realpath, stat, unlink, writeFile } from "node:fs/promises";
+import { dirname, resolve, sep } from "node:path";
 import type { FileBody, FileListObject, FileMeta, FileUploadPayload } from "bknd";
 import { StorageAdapter, guessMimeType } from "bknd";
 import { parse, s, isFile } from "bknd/utils";
@@ -13,10 +14,71 @@ export type LocalAdapterConfig = s.Static<typeof localAdapterConfig>;
 
 export class StorageLocalAdapter extends StorageAdapter {
    private config: LocalAdapterConfig;
+   private rootPath: string;
+   private _rootRealpath?: string;
 
    constructor(config: Partial<LocalAdapterConfig> = {}) {
       super();
       this.config = parse(localAdapterConfig, config);
+      this.rootPath = resolve(this.config.path);
+   }
+
+   private async getRootRealpath(): Promise<string> {
+      if (this._rootRealpath) return this._rootRealpath;
+      try {
+         this._rootRealpath = await realpath(this.rootPath);
+      } catch {
+         // Do not cache a lexical fallback: the directory may be created
+         // (or replaced by a symlink) later, so retry on the next call.
+         return this.rootPath;
+      }
+      return this._rootRealpath;
+   }
+
+   private async resolveKey(key: string): Promise<string> {
+      const root = await this.getRootRealpath();
+      const resolved = resolve(root, key);
+
+      // Lexical containment check (catches `..` traversal before symlink resolution)
+      if (root !== "/" && resolved !== root && !resolved.startsWith(root + sep)) {
+         throw new Error(`Path traversal detected: ${key}`);
+      }
+
+      let resolvedReal: string;
+      try {
+         resolvedReal = await realpath(resolved);
+      } catch {
+         // Path does not exist yet (new file upload).
+         // Check parent directory containment via realpath.
+         let parentReal: string;
+         try {
+            parentReal = await realpath(dirname(resolved));
+         } catch {
+            throw new Error(`Path traversal detected: ${key}`);
+         }
+         if (root !== "/" && parentReal !== root && !parentReal.startsWith(root + sep)) {
+            throw new Error(`Path traversal detected: ${key}`);
+         }
+         // Reject if the final component is a symlink (including dangling symlinks)
+         try {
+            const lst = await lstat(resolved);
+            if (lst.isSymbolicLink()) {
+               throw new Error(`Path traversal detected via symlink: ${key}`);
+            }
+         } catch (e: any) {
+            // ENOENT = path doesn't exist — good for a new file upload.
+            // Any other error is unexpected.
+            if (e?.code !== "ENOENT") throw e;
+         }
+         resolvedReal = resolved;
+      }
+
+      // Symlink containment: the real resolved path must be under root.
+      if (root !== "/" && resolvedReal !== root && !resolvedReal.startsWith(root + sep)) {
+         throw new Error(`Path traversal detected via symlink: ${key}`);
+      }
+
+      return resolvedReal;
    }
 
    getSchema() {
@@ -28,20 +90,27 @@ export class StorageLocalAdapter extends StorageAdapter {
    }
 
    async listObjects(prefix?: string): Promise<FileListObject[]> {
-      const files = await readdir(this.config.path);
-      const fileStats = await Promise.all(
+      const root = await this.getRootRealpath();
+      const files = await readdir(root);
+      const results = await Promise.all(
          files
             .filter((file) => !prefix || file.startsWith(prefix))
             .map(async (file) => {
-               const stats = await stat(`${this.config.path}/${file}`);
-               return {
-                  key: file,
-                  last_modified: stats.mtime,
-                  size: stats.size,
-               };
+               try {
+                  const filePath = await this.resolveKey(file);
+                  const stats = await stat(filePath);
+                  return {
+                     key: file,
+                     last_modified: stats.mtime,
+                     size: stats.size,
+                  };
+               } catch {
+                  // Skip entries that escape containment (e.g. symlinks pointing outside root)
+                  return null;
+               }
             }),
       );
-      return fileStats;
+      return results.filter(Boolean) as FileListObject[];
    }
 
    private async computeEtag(body: FileBody): Promise<string> {
@@ -59,7 +128,7 @@ export class StorageLocalAdapter extends StorageAdapter {
          throw new Error("Body is empty");
       }
 
-      const filePath = `${this.config.path}/${key}`;
+      const filePath = await this.resolveKey(key);
       await writeFile(filePath, isFile(body) ? body.stream() : body);
 
       return await this.computeEtag(body);
@@ -67,15 +136,17 @@ export class StorageLocalAdapter extends StorageAdapter {
 
    async deleteObject(key: string): Promise<void> {
       try {
-         await unlink(`${this.config.path}/${key}`);
-      } catch (e) {}
+         const filePath = await this.resolveKey(key);
+         await unlink(filePath);
+      } catch (_e) {}
    }
 
    async objectExists(key: string): Promise<boolean> {
       try {
-         const stats = await stat(`${this.config.path}/${key}`);
+         const filePath = await this.resolveKey(key);
+         const stats = await stat(filePath);
          return stats.isFile();
-      } catch (error) {
+      } catch (_error) {
          return false;
       }
    }
@@ -108,7 +179,7 @@ export class StorageLocalAdapter extends StorageAdapter {
 
    async getObject(key: string, headers: Headers): Promise<Response> {
       try {
-         const filePath = `${this.config.path}/${key}`;
+         const filePath = await this.resolveKey(key);
          const stats = await stat(filePath);
          const fileSize = stats.size;
          const mimeType = guessMimeType(key);
@@ -164,7 +235,8 @@ export class StorageLocalAdapter extends StorageAdapter {
    }
 
    async getObjectMeta(key: string): Promise<FileMeta> {
-      const stats = await stat(`${this.config.path}/${key}`);
+      const filePath = await this.resolveKey(key);
+      const stats = await stat(filePath);
       return {
          type: guessMimeType(key) || "application/octet-stream",
          size: stats.size,

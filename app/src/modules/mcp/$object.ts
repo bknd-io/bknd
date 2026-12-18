@@ -1,4 +1,5 @@
 import { Tool, getPath, limitObjectDepth, s } from "bknd/utils";
+import * as SystemPermissions from "modules/permissions";
 import {
    McpSchemaHelper,
    mcpSchemaSymbol,
@@ -58,6 +59,16 @@ export class ObjectToolSchema<
             },
          },
          async (params, ctx: AppToolHandlerCtx) => {
+            const module = node.instancePath[0] as string;
+            await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configRead, {
+               module,
+            });
+            if (params.secrets) {
+               await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configReadSecrets, {
+                  module,
+               });
+            }
+
             const configs = ctx.context.app.toJSON(params.secrets);
             const config = getPath(configs, node.instancePath);
             let value = getPath(config, params.path ?? []);
@@ -96,8 +107,12 @@ export class ObjectToolSchema<
          },
          async (params, ctx: AppToolHandlerCtx) => {
             const { full, value, return_config } = params;
-            const [module_name] = node.instancePath;
+            const module_name = node.instancePath[0] as string;
             const manager = this.mcp.getManager(ctx);
+
+            await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configWrite, {
+               module: module_name,
+            });
 
             if (full) {
                await manager.mutateConfigSafe(module_name as any).set(value);
@@ -107,6 +122,9 @@ export class ObjectToolSchema<
 
             let config: any = undefined;
             if (return_config) {
+               await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configRead, {
+                  module: module_name,
+               });
                const configs = ctx.context.app.toJSON();
                config = getPath(configs, node.instancePath);
             }

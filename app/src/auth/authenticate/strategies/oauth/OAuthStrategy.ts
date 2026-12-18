@@ -286,7 +286,11 @@ export class OAuthStrategy extends AuthStrategy<typeof schemaProvided> {
 
    getController(auth: Authenticator, opts: { allow_register?: boolean }): Hono<any> {
       const hono = new Hono();
-      const secret = "secret";
+      const secret = auth.jwtSecret;
+      if (!secret) {
+         throw new Error("OAuth state signing requires a configured JWT secret");
+      }
+      const { allow_register } = opts;
       const cookie_name = "_challenge";
 
       type TState = {
@@ -307,9 +311,13 @@ export class OAuthStrategy extends AuthStrategy<typeof schemaProvided> {
 
       const getState = async (c: Context): Promise<TState> => {
          if (c.req.header("X-State-Challenge")) {
+            const action = c.req.header("X-State-Action");
+            if (!["login", "register"].includes(action ?? "")) {
+               throw new Error("Invalid state action");
+            }
             return {
                state: c.req.header("X-State-Challenge"),
-               action: c.req.header("X-State-Action"),
+               action,
                mode: "token",
             } as any;
          }
@@ -327,6 +335,10 @@ export class OAuthStrategy extends AuthStrategy<typeof schemaProvided> {
          const params = new URLSearchParams(url.search);
 
          const state = await getState(c);
+
+         if (state.action === "register" && !allow_register) {
+            return c.notFound();
+         }
 
          // @todo: add config option to determine if state.action is allowed
          const redirect_uri =
@@ -402,6 +414,10 @@ export class OAuthStrategy extends AuthStrategy<typeof schemaProvided> {
       hono.get("/:action", async (c) => {
          const action = c.req.param("action") as AuthAction;
          if (!["login", "register"].includes(action)) {
+            return c.notFound();
+         }
+
+         if (action === "register" && !allow_register) {
             return c.notFound();
          }
 
