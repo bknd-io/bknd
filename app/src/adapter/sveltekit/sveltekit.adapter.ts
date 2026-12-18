@@ -4,12 +4,13 @@ type TSvelteKit = {
    request: Request;
 };
 
-export type SvelteKitBkndConfig<Env> = Pick<RuntimeBkndConfig<Env>, "adminOptions">;
+export type SvelteKitEnv = Record<string, string | undefined>;
+export type SvelteKitBkndConfig<Env = SvelteKitEnv> = RuntimeBkndConfig<Env>;
 
 /**
  * Get bknd app instance
  * @param config - bknd configuration
- * @param args - environment variables (use $env/dynamic/private for universal runtime support)
+ * @param args - environment variables (use $app/env/private for universal runtime support)
  */
 export async function getApp<Env>(
    config: SvelteKitBkndConfig<Env> = {} as SvelteKitBkndConfig<Env>,
@@ -21,7 +22,7 @@ export async function getApp<Env>(
 /**
  * Create request handler for hooks.server.ts
  * @param config - bknd configuration
- * @param args - environment variables (use $env/dynamic/private for universal runtime support)
+ * @param args - environment variables (use $app/env/private for universal runtime support)
  */
 export function serve<Env>(
    config: SvelteKitBkndConfig<Env> = {} as SvelteKitBkndConfig<Env>,

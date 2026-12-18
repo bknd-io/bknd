@@ -1,6 +1,6 @@
-import type { Handle } from "@sveltejs/kit";
+import type { Handle } from "@sveltejs/kit/hooks";
 import { serve } from "bknd/adapter/sveltekit";
-import { env } from "$env/dynamic/private";
+import * as env from "$app/env/private";
 import config from "../bknd.config";
 
 const bkndHandler = serve(config, env);
