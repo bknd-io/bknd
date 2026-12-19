@@ -2,9 +2,7 @@ import { createFrameworkApp } from "bknd/adapter";
 import config from "../bknd.config";
 
 export async function getApp() {
-   return await createFrameworkApp(config, process.env, {
-      force: import.meta.env && !import.meta.env.PROD,
-   });
+   return await createFrameworkApp(config, process.env);
 }
 
 export async function getApi(opts?: {

@@ -1,14 +1,15 @@
-import { defineWorkersConfig } from "@cloudflare/vitest-pool-workers/config";
+import { defineConfig } from "vitest/config";
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
 
-export default defineWorkersConfig({
-   test: {
-      poolOptions: {
-         workers: {
-            miniflare: {
-               compatibilityDate: "2025-06-04",
-            },
+export default defineConfig({
+   plugins: [
+      cloudflareTest({
+         miniflare: {
+            compatibilityDate: "2025-06-04",
          },
-      },
+      }),
+   ],
+   test: {
       include: ["**/*.vi-test.ts", "**/*.vitest.ts"],
    },
 });

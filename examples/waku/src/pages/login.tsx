@@ -7,3 +7,9 @@ export default function LoginPage() {
       </form>
    );
 }
+
+export const getConfig = async () => {
+   return {
+      render: "dynamic",
+   } as const;
+};

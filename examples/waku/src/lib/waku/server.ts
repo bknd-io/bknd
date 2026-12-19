@@ -1,21 +1,21 @@
-"use server";
-
-import { getContext } from "waku/middleware/context";
+import { getRequest, requestRefresh } from "waku/router/server";
 import { getApi } from "../../bknd";
 
-export { unstable_rerenderRoute as rerender } from "waku/router/server";
-
 export function context() {
-   return getContext();
+   return { req: getRequest() };
 }
 
 export function handlerReq() {
-   return getContext().req;
+   return getRequest();
 }
 
 export function headers() {
-   const context = getContext();
-   return new Headers(context.req.headers);
+   const req = getRequest();
+   return new Headers(req.headers);
+}
+
+export function rerender() {
+   requestRefresh();
 }
 
 export async function getUserApi(opts?: { verify?: boolean }) {
