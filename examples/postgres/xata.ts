@@ -20,5 +20,5 @@ export default serve({
    connection: xata(xataClient),
    // ignore this, it's only required within this repository
    // because bknd is installed via "workspace:*"
-   distPath: "../../../app/dist",
+   distPath: "../../app/dist",
 });
