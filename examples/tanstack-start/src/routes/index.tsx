@@ -8,7 +8,7 @@ import { Footer } from "@/components/Footer";
 import { List } from "@/components/List";
 
 export const completeTodo = createServerFn({ method: "POST" })
-  .inputValidator(
+  .validator(
     (data) => data as { done: boolean; id: number; title: string },
   )
   .handler(async ({ data: todo }) => {
@@ -24,7 +24,7 @@ export const completeTodo = createServerFn({ method: "POST" })
   });
 
 export const deleteTodo = createServerFn({ method: "POST" })
-  .inputValidator((data) => data as { id: number })
+  .validator((data) => data as { id: number })
   .handler(async ({ data }) => {
     try {
       const api = await getApi({});
@@ -36,7 +36,7 @@ export const deleteTodo = createServerFn({ method: "POST" })
   });
 
 export const createTodo = createServerFn({ method: "POST" })
-  .inputValidator((data) => data as { title: string })
+  .validator((data) => data as { title: string })
   .handler(async ({ data }) => {
     try {
       const api = await getApi({});
