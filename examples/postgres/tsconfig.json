@@ -24,12 +24,8 @@
     "isolatedModules": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "rootDir": ".",
-    "paths": {
-      "bknd": ["./../app/src/index.ts"],
-      "bknd/*": ["./../app/src/*"]
-    }
+    "rootDir": "."
   },
-  "include": ["./src/**/*.ts"],
+  "include": ["./*.ts"],
   "exclude": ["node_modules"]
 }
