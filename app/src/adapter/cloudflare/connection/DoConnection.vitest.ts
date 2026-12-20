@@ -4,7 +4,7 @@ import { describe, beforeAll, afterAll } from "vitest";
 
 import { viTestRunner } from "adapter/node/vitest";
 import { connectionTestSuite } from "data/connection/connection-test-suite";
-import { Miniflare } from "miniflare";
+import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { doSqlite } from "./DoConnection";
 import { disableConsoleLog, enableConsoleLog } from "core/utils/test";
 
@@ -47,11 +47,13 @@ afterAll(() => enableConsoleLog());
 describe("doSqlite", async () => {
    connectionTestSuite(viTestRunner, {
       makeConnection: async () => {
-         const mf = new Miniflare({
-            modules: true,
-            durableObjects: { TEST_OBJECT: { className: "TestObject", useSQLite: true } },
-            script,
-         });
+         const mf = new Miniflare(
+            convertV4MiniflareOptions({
+               modules: true,
+               durableObjects: { TEST_OBJECT: { className: "TestObject", useSQLite: true } },
+               script,
+            }),
+         );
 
          const ns = await mf.getDurableObjectNamespace("TEST_OBJECT");
          const id = ns.idFromName("test");

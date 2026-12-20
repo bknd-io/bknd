@@ -3,16 +3,16 @@ import { Link } from "waku";
 import { Counter } from "../components/counter";
 import { rerender, getUserApi } from "../lib/waku/server";
 
-async function toggleTodo(todo: any, path: string) {
+async function toggleTodo(todo: any) {
    "use server";
    const api = await getUserApi();
    await api.data.updateOne("todos", todo.id, {
       done: !todo.done,
    });
-   rerender(path);
+   rerender();
 }
 
-export default async function HomePage({ path }: any) {
+export default async function HomePage() {
    const api = await getUserApi({ verify: true });
    const todos = await api.data.readMany("todos");
    const user = api.getUser();
@@ -27,7 +27,7 @@ export default async function HomePage({ path }: any) {
             {todos?.map((todo) => (
                <li key={todo.id} className="flex items-center gap-2">
                   {todo.title} {todo.done ? "✅" : "❌"}
-                  <form action={toggleTodo.bind(null, todo, path)}>
+                  <form action={toggleTodo.bind(null, todo)}>
                      <button type="submit">Toggle</button>
                   </form>
                </li>
