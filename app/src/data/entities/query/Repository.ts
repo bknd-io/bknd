@@ -1,7 +1,7 @@
 import type { DB as DefaultDB, EntityRelation, PrimaryFieldType } from "bknd";
 import { $console } from "bknd/utils";
 import { type EmitsEvents, EventManager } from "core/events";
-import { type SelectQueryBuilder, sql } from "kysely";
+import { type RawBuilder, type SelectQueryBuilder, sql } from "kysely";
 import { InvalidSearchParamsException } from "../../errors";
 import { MutatorEvents, RepositoryEvents } from "../../events";
 import { type RepoQuery, getRepoQueryTemplate } from "data/server/query";
@@ -56,6 +56,58 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
       }
    }
 
+   /**
+    * A sort field is valid when it is a selectable field, or a dotted path
+    * into a JSON field (e.g. "metadata.size"), with identifier-only segments.
+    */
+   private isValidSortField(sortBy: string, validSelect: string[]): boolean {
+      if (validSelect.includes(sortBy)) return true;
+
+      const [base, ...path] = sortBy.split(".");
+      if (path.length === 0 || !base) return false;
+      if (!validSelect.includes(base)) return false;
+
+      const field = this.entity.getField(base);
+      if (!field || field.type !== "json") return false;
+
+      return path.every((segment) => /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(segment));
+   }
+
+   /**
+    * Build the ORDER BY expression for a sort field. Dotted paths into JSON
+    * fields resolve to a dialect-specific JSON extraction, so values keep
+    * their JSON type when ordering (numbers sort numerically):
+    * - postgres: "alias"."field"->'a'->'b'
+    * - sqlite: json_extract("alias"."field", '$.a.b')
+    */
+   private getSortExpression(sortBy: string, alias: string): string | RawBuilder<unknown> {
+      const [base, ...path] = sortBy.split(".");
+      if (path.length === 0) return `${alias}.${base}`;
+      if (!base) return `${alias}.${sortBy}`;
+
+      const field = this.entity.getField(base);
+      if (
+         !field ||
+         field.type !== "json" ||
+         !path.every((segment) => /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(segment))
+      ) {
+         // not a valid JSON path (validation should have rejected it);
+         // fall back to the plain column reference
+         return `${alias}.${sortBy}`;
+      }
+
+      const column = sql.ref(`${alias}.${base}`);
+      if (this.em.connection.name === "pg" || this.em.connection.name === "postgres-js") {
+         let expression: RawBuilder<unknown> = column as unknown as RawBuilder<unknown>;
+         for (const segment of path) {
+            expression = sql`${expression}->${segment}`;
+         }
+         return expression;
+      }
+
+      return sql`json_extract(${column}, ${`$.${path.join(".")}`})`;
+   }
+
    getValidOptions(options?: Partial<RepoQuery>): RepoQuery {
       const entity = this.entity;
       // @todo: if not cloned deep, it will keep references and error if multiple requests come in
@@ -68,14 +120,14 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
       if (!options) return validated;
 
       if (options.sort) {
-         if (!validated.select.includes(options.sort.by)) {
+         if (!this.isValidSortField(options.sort.by, validated.select)) {
             throw new InvalidSearchParamsException(`Invalid sort field "${options.sort.by}"`);
          }
          if (!["asc", "desc"].includes(options.sort.dir!)) {
             throw new InvalidSearchParamsException(`Invalid sort direction "${options.sort.dir}"`);
          }
 
-         this.checkIndex(entity.name, options.sort.by, "sort");
+         this.checkIndex(entity.name, options.sort.by.split(".")[0]!, "sort");
          validated.sort = {
             dir: options.sort.dir ?? "asc",
             by: options.sort.by,
@@ -237,7 +289,6 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
       if (!options) return qb;
 
       const alias = config?.alias ?? entity.name;
-      const aliased = (field: string) => `${alias}.${field}`;
       const ignore = config?.ignore ?? [];
       const defaults = {
          limit: 10,
@@ -269,7 +320,10 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
 
       // sorting
       if (!ignore.includes("sort")) {
-         qb = qb.orderBy(aliased(options.sort?.by ?? "id"), options.sort?.dir ?? "asc");
+         qb = qb.orderBy(
+            this.getSortExpression(options.sort?.by ?? "id", alias),
+            options.sort?.dir ?? "asc",
+         );
       }
 
       return qb as RepositoryQB;
