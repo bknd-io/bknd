@@ -207,9 +207,13 @@ describe("data permissions", async () => {
          expect(res.status).toBe(200);
          expect(data).toEqual(results.comments.filter((c: any) => c.posts_id === 3));
 
-         // parent does NOT match RLS filter (users_id IS NOT NULL) => 403
+         // parent does NOT match RLS filter (users_id IS NOT NULL) => 404
          const res2 = await app.server.request("/api/data/entity/posts/1/comments");
-         expect(res2.status).toBe(403);
+         expect(res2.status).toBe(404);
+
+         // nonexistent parent => 404 as well (no existence oracle)
+         const res3 = await app.server.request("/api/data/entity/posts/99999/comments");
+         expect(res3.status).toBe(404);
       });
 
       it("mutation create one", async () => {
@@ -370,10 +374,14 @@ describe("data permissions", async () => {
       });
 
       it("fn/exists applies RLS filter", async () => {
-         await app.em.mutator("posts").insertOne({
-            content: "ext-vis",
-            users_id: null,
+         const existsUser = await app.createUser({
+            email: "exists@test.com",
+            password: "password",
          });
+         await app.em.mutator("posts").insertMany([
+            { content: "ext-vis", users_id: null },
+            { content: "ext-hid", users_id: existsUser.id },
+         ]);
 
          // exists for an RLS-visible row
          let res = await app.server.request("/api/data/entity/posts/fn/exists", {
@@ -385,7 +393,7 @@ describe("data permissions", async () => {
          let { exists: _exists } = await res.json();
          expect(_exists).toBe(true);
 
-         // exists for a non-RLS row: false (RLS ANDs with user where)
+         // exists for a real but non-RLS row: false (RLS ANDs with user where)
          res = await app.server.request("/api/data/entity/posts/fn/exists", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -473,31 +481,29 @@ describe("data permissions", async () => {
             { content: "tot-hid-2", users_id: totalUser.id },
          ]);
 
-         // read-many returns only RLS-visible rows (users_id IS NULL)
-         const res = await app.server.request("/api/data/entity/posts");
-         expect(res.status).toBe(200);
-         const body = await res.json();
+         const visibleCount = await app.em
+            .repo("posts")
+            .count({ users_id: { $isnull: 1 } })
+            .then((r) => r.data.count);
+         const allCount = await app.em.repo("posts").count().then((r) => r.data.count);
 
-         // count = RLS-visible rows matching query (all visible rows since no where)
-         // total = RLS-visible rows total (same as count when no where/pagination)
-         // Both should be bounded by RLS scope, NOT the full table count
-         expect(body.meta.count).toBeGreaterThanOrEqual(1);
-         expect(body.meta.total).toBe(body.meta.count);
-         // total must NOT equal full table count (which would include tot-hid-1, tot-hid-2)
-         const allCount = await app.em.repo("posts").count();
-         expect(body.meta.total).toBeLessThan(allCount.data.count);
+         // Query with a user where + pagination: count is user-filtered,
+         // total is RLS-bounded but ignores user where/limit/offset.
+         const res = await app.server.request(
+            "/api/data/entity/posts?where=" +
+               encodeURIComponent(JSON.stringify({ content: "tot-vis" })) +
+               "&limit=1",
+         );
+         expect(res.status).toBe(200);
+         const body = (await res.json()) as any;
+
+         expect(body.data.length).toBe(1);
+         expect(body.meta.count).toBe(1);
+         expect(body.meta.total).toBe(visibleCount);
+         expect(body.meta.total).toBeLessThan(allCount);
       });
 
       it("Mutator rejects hidden read fields in mass update where", async () => {
-         const mutUser = await app.createUser({
-            email: "mut@test.com",
-            password: "password",
-         });
-         await app.em.mutator("posts").insertOne({
-            content: "mut-vis",
-            users_id: null,
-         });
-
          // Try to update using a hidden field in where - should be rejected
          // First, create an entity with a hidden field via a separate app
          const hiddenApp = await makeApp({

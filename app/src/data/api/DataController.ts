@@ -14,6 +14,7 @@ import * as SystemPermissions from "modules/permissions";
 import type { AppDataConfig } from "../data-schema";
 import type { EntityManager, EntityData } from "data/entities";
 import * as DataPermissions from "data/permissions";
+import { GuardPermissionsException } from "auth/authorize/Guard";
 import { repoQuery, type RepoQuery } from "data/server/query";
 import { EntityTypescript } from "data/entities/EntityTypescript";
 
@@ -435,16 +436,28 @@ export class DataController extends Controller {
             const { entity: newEntity } = this.em
                .repository(entity)
                .getEntityByReference(reference);
-            // verify the parent row itself is readable under the parent entity's RLS filter
+
+            // enforce read permission on the referenced (child) entity as well
+            this.ctx.guard.granted(DataPermissions.entityRead, c, {
+               entity: newEntity.name,
+               id,
+               reference,
+            } as any);
+
+            // verify the parent row itself is readable under the parent entity's
+            // RLS filter. Evaluate the filter in SQL so hidden fields are handled
+            // correctly and missing/filtered parents both return 404.
             const parentFilter = this.ctx.guard.filters(DataPermissions.entityRead, c, {
                entity,
                id,
             });
-            const { data: parentRow } = await this.em.repository(entity).findId(id);
+            const id_name = this.em.entity(entity).getPrimaryField().name;
+            const { data: parentRow } = await this.em
+               .repository(entity)
+               .findOne({ [id_name]: id }, { select: [id_name] }, { rlsFilter: parentFilter.filter });
             if (!parentRow) {
                return this.notFound(c);
             }
-            parentFilter.matches(parentRow, { throwOnError: true });
 
             const { filter } = this.ctx.guard.filters(DataPermissions.entityRead, c, {
                entity: newEntity.name,
@@ -629,15 +642,25 @@ export class DataController extends Controller {
                id,
             });
 
-            // if it has filters attached, fetch entry and make the check
+            // if it has filters attached, verify the row matches in SQL so hidden
+            // fields are evaluated correctly
             if (fns.filters.length > 0) {
                const _entity = this.em.entity(entity);
                const idName = _entity.getPrimaryField().name;
-               const allFields = _entity.fields.map((f) => f.name);
                const result = await this.em
                   .repository(entity)
-                  .findOne({ [idName]: id }, { select: allFields }, { validate: false });
-               fns.matches(result.data, { throwOnError: true });
+                  .findOne(
+                     { [idName]: id },
+                     { select: [idName] },
+                     { rlsFilter: fns.filter },
+                  );
+               if (!result.data) {
+                  throw new GuardPermissionsException(
+                     DataPermissions.entityUpdate as any,
+                     fns.policies[0],
+                     "Policy filter not met",
+                  );
+               }
             }
 
             const result = await this.em.mutator(entity).updateOne(id, body);
@@ -669,15 +692,25 @@ export class DataController extends Controller {
                id,
             });
 
-            // if it has filters attached, fetch entry and make the check
+            // if it has filters attached, verify the row matches in SQL so hidden
+            // fields are evaluated correctly
             if (fns.filters.length > 0) {
                const _entity = this.em.entity(entity);
                const idName = _entity.getPrimaryField().name;
-               const allFields = _entity.fields.map((f) => f.name);
                const result = await this.em
                   .repository(entity)
-                  .findOne({ [idName]: id }, { select: allFields }, { validate: false });
-               fns.matches(result.data, { throwOnError: true });
+                  .findOne(
+                     { [idName]: id },
+                     { select: [idName] },
+                     { rlsFilter: fns.filter },
+                  );
+               if (!result.data) {
+                  throw new GuardPermissionsException(
+                     DataPermissions.entityDelete as any,
+                     fns.policies[0],
+                     "Policy filter not met",
+                  );
+               }
             }
 
             const result = await this.em.mutator(entity).deleteOne(id);

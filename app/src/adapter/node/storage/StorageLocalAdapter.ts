@@ -1,5 +1,6 @@
+import { constants } from "node:fs";
 import { lstat, readFile, readdir, realpath, stat, unlink, writeFile } from "node:fs/promises";
-import { dirname, resolve, sep } from "node:path";
+import { basename, dirname, resolve, sep } from "node:path";
 import type { FileBody, FileListObject, FileMeta, FileUploadPayload } from "bknd";
 import { StorageAdapter, guessMimeType } from "bknd";
 import { parse, s, isFile } from "bknd/utils";
@@ -35,50 +36,79 @@ export class StorageLocalAdapter extends StorageAdapter {
       return this._rootRealpath;
    }
 
+   private isWithinRoot(root: string, target: string): boolean {
+      const prefix = root.endsWith(sep) ? root : root + sep;
+      return target === root || target.startsWith(prefix);
+   }
+
+   private async getParentRealpath(root: string, resolved: string, key: string): Promise<string> {
+      let parentReal: string;
+      try {
+         parentReal = await realpath(dirname(resolved));
+      } catch (e: any) {
+         // Preserve genuine ENOENT (missing directory) instead of masking it as traversal
+         if (e?.code === "ENOENT") throw e;
+         throw new Error(`Path traversal detected: ${key}`);
+      }
+
+      if (!this.isWithinRoot(root, parentReal)) {
+         throw new Error(`Path traversal detected: ${key}`);
+      }
+
+      return parentReal;
+   }
+
    private async resolveKey(key: string): Promise<string> {
       const root = await this.getRootRealpath();
       const resolved = resolve(root, key);
 
       // Lexical containment check (catches `..` traversal before symlink resolution)
-      if (root !== "/" && resolved !== root && !resolved.startsWith(root + sep)) {
+      if (!this.isWithinRoot(root, resolved)) {
          throw new Error(`Path traversal detected: ${key}`);
       }
 
-      let resolvedReal: string;
+      // Inspect the final path without following symlinks
+      let lst;
       try {
-         resolvedReal = await realpath(resolved);
-      } catch {
-         // Path does not exist yet (new file upload).
-         // Check parent directory containment via realpath.
-         let parentReal: string;
+         lst = await lstat(resolved);
+      } catch (e: any) {
+         if (e?.code !== "ENOENT") throw e;
+      }
+
+      if (lst) {
+         let resolvedReal: string;
          try {
-            parentReal = await realpath(dirname(resolved));
+            resolvedReal = await realpath(resolved);
          } catch {
-            throw new Error(`Path traversal detected: ${key}`);
+            // Dangling symlink or otherwise unresolvable existing entry
+            throw new Error(`Path traversal detected via symlink: ${key}`);
          }
-         if (root !== "/" && parentReal !== root && !parentReal.startsWith(root + sep)) {
-            throw new Error(`Path traversal detected: ${key}`);
+
+         if (!this.isWithinRoot(root, resolvedReal)) {
+            throw new Error(`Path traversal detected via symlink: ${key}`);
          }
-         // Reject if the final component is a symlink (including dangling symlinks)
-         try {
-            const lst = await lstat(resolved);
-            if (lst.isSymbolicLink()) {
-               throw new Error(`Path traversal detected via symlink: ${key}`);
-            }
-         } catch (e: any) {
-            // ENOENT = path doesn't exist — good for a new file upload.
-            // Any other error is unexpected.
-            if (e?.code !== "ENOENT") throw e;
-         }
-         resolvedReal = resolved;
+
+         return resolvedReal;
       }
 
-      // Symlink containment: the real resolved path must be under root.
-      if (root !== "/" && resolvedReal !== root && !resolvedReal.startsWith(root + sep)) {
-         throw new Error(`Path traversal detected via symlink: ${key}`);
+      // Path does not exist yet (new file upload). Verify the real parent is
+      // inside the root and return the canonical parent + basename.
+      const parentReal = await this.getParentRealpath(root, resolved, key);
+      return resolve(parentReal, basename(resolved));
+   }
+
+   private async resolveKeyForDelete(key: string): Promise<string> {
+      const root = await this.getRootRealpath();
+      const resolved = resolve(root, key);
+
+      if (!this.isWithinRoot(root, resolved)) {
+         throw new Error(`Path traversal detected: ${key}`);
       }
 
-      return resolvedReal;
+      const parentReal = await this.getParentRealpath(root, resolved, key);
+      // Return the lexical entry under the canonical parent so unlink removes
+      // the symlink itself rather than the target it points to.
+      return resolve(parentReal, basename(resolved));
    }
 
    getSchema() {
@@ -129,14 +159,19 @@ export class StorageLocalAdapter extends StorageAdapter {
       }
 
       const filePath = await this.resolveKey(key);
-      await writeFile(filePath, isFile(body) ? body.stream() : body);
+      const writeFlags =
+         constants.O_WRONLY |
+         constants.O_CREAT |
+         constants.O_TRUNC |
+         ((constants as any).O_NOFOLLOW ?? 0);
+      await writeFile(filePath, isFile(body) ? body.stream() : body, { flag: writeFlags });
 
       return await this.computeEtag(body);
    }
 
    async deleteObject(key: string): Promise<void> {
       try {
-         const filePath = await this.resolveKey(key);
+         const filePath = await this.resolveKeyForDelete(key);
          await unlink(filePath);
       } catch (_e) {}
    }

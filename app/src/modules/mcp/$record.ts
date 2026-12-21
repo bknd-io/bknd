@@ -76,8 +76,6 @@ export class RecordToolSchema<
             },
          },
          async (params, ctx: AppToolHandlerCtx) => {
-            const configs = ctx.context.app.toJSON(params.secrets);
-            const config = getPath(configs, node.instancePath);
             const module_name = node.instancePath[0] as string;
 
             await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configRead, {
@@ -88,6 +86,9 @@ export class RecordToolSchema<
                   module: module_name,
                });
             }
+
+            const configs = ctx.context.app.toJSON(params.secrets);
+            const config = getPath(configs, node.instancePath);
 
             // @todo: add schema to response
             const schema = params.schema ? this.getNewSchema().toJSON() : undefined;
@@ -143,6 +144,11 @@ export class RecordToolSchema<
             await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configWrite, {
                module: module_name,
             });
+            if (params.return_config) {
+               await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configRead, {
+                  module: module_name,
+               });
+            }
 
             const configs = ctx.context.app.toJSON();
             const config = getPath(configs, node.instancePath);
@@ -155,13 +161,9 @@ export class RecordToolSchema<
                .mutateConfigSafe(module_name as any)
                .patch([...rest, params.key], params.value);
 
-            let newConfig: any = undefined;
-            if (params.return_config) {
-               await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configRead, {
-                  module: module_name,
-               });
-               newConfig = getPath(ctx.context.app.toJSON(), node.instancePath);
-            }
+            const newConfig = params.return_config
+               ? getPath(ctx.context.app.toJSON(), node.instancePath)
+               : undefined;
 
             return ctx.json({
                success: true,
@@ -202,6 +204,11 @@ export class RecordToolSchema<
             await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configWrite, {
                module: module_name,
             });
+            if (params.return_config) {
+               await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configRead, {
+                  module: module_name,
+               });
+            }
 
             const configs = ctx.context.app.toJSON();
             const config = getPath(configs, node.instancePath);
@@ -214,13 +221,9 @@ export class RecordToolSchema<
                .mutateConfigSafe(module_name as any)
                .patch([...rest, params.key], params.value);
 
-            let newConfig: any = undefined;
-            if (params.return_config) {
-               await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configRead, {
-                  module: module_name,
-               });
-               newConfig = getPath(ctx.context.app.toJSON(), node.instancePath);
-            }
+            const newConfig = params.return_config
+               ? getPath(ctx.context.app.toJSON(), node.instancePath)
+               : undefined;
 
             return ctx.json({
                success: true,
@@ -253,8 +256,6 @@ export class RecordToolSchema<
             }),
          },
          async (params, ctx: AppToolHandlerCtx) => {
-            const configs = ctx.context.app.toJSON(true);
-            const config = getPath(configs, node.instancePath);
             const module_name = node.instancePath[0] as string;
             const rest = node.instancePath.slice(1);
             const manager = this.mcp.getManager(ctx);
@@ -262,6 +263,14 @@ export class RecordToolSchema<
             await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configWrite, {
                module: module_name,
             });
+            if (params.return_config) {
+               await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configRead, {
+                  module: module_name,
+               });
+            }
+
+            const configs = ctx.context.app.toJSON();
+            const config = getPath(configs, node.instancePath);
 
             if (!(params.key in config)) {
                throw new Error(`Key "${params.key}" not found in config`);
@@ -271,7 +280,9 @@ export class RecordToolSchema<
                .mutateConfigSafe(module_name as any)
                .remove([...rest, params.key].join("."));
 
-            const newConfig = getPath(ctx.context.app.toJSON(), node.instancePath);
+            const newConfig = params.return_config
+               ? getPath(ctx.context.app.toJSON(), node.instancePath)
+               : undefined;
 
             return ctx.json({
                success: true,
@@ -280,7 +291,7 @@ export class RecordToolSchema<
                   type: "remove",
                   key: params.key,
                },
-               config: params.return_config ? newConfig : undefined,
+               config: newConfig,
             });
          },
       );

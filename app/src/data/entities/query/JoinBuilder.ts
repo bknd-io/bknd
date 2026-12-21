@@ -1,4 +1,4 @@
-import { ManyToManyRelation, ManyToOneRelation } from "../../relations";
+import { ManyToManyRelation, ManyToOneRelation, PolymorphicRelation } from "../../relations";
 import type { Entity } from "../Entity";
 import type { EntityManager } from "../EntityManager";
 import type { RepositoryQB } from "./Repository";
@@ -32,9 +32,11 @@ export class JoinBuilder {
             return [other.entity.name];
          } else if (relation instanceof ManyToManyRelation) {
             return [other.entity.name, relation.connectionEntity.name];
+         } else if (relation instanceof PolymorphicRelation) {
+            return [other.entity.name];
          }
 
-         return [];
+         return [other.entity.name];
       });
    }
 

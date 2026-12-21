@@ -113,6 +113,11 @@ export class ObjectToolSchema<
             await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configWrite, {
                module: module_name,
             });
+            if (return_config) {
+               await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configRead, {
+                  module: module_name,
+               });
+            }
 
             if (full) {
                await manager.mutateConfigSafe(module_name as any).set(value);
@@ -122,9 +127,6 @@ export class ObjectToolSchema<
 
             let config: any = undefined;
             if (return_config) {
-               await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configRead, {
-                  module: module_name,
-               });
                const configs = ctx.context.app.toJSON();
                config = getPath(configs, node.instancePath);
             }

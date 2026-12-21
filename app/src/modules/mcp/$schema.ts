@@ -74,10 +74,6 @@ export const $schema = <
             await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configWrite, {
                module: module_name as string,
             });
-
-            await manager.mutateConfigSafe(module_name as any).overwrite(rest, value);
-
-            let config: any = undefined;
             if (return_config) {
                await ctx.context.ctx().helper.granted(ctx, SystemPermissions.configRead, {
                   module: module_name as string,
@@ -87,6 +83,12 @@ export const $schema = <
                      module: module_name as string,
                   });
                }
+            }
+
+            await manager.mutateConfigSafe(module_name as any).overwrite(rest, value);
+
+            let config: any = undefined;
+            if (return_config) {
                const configs = ctx.context.app.toJSON(secrets);
                config = getPath(configs, node.instancePath);
             }

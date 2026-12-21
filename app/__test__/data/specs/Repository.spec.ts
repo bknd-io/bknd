@@ -79,6 +79,14 @@ describe("[Repository]", async () => {
       // for now, allow empty filter
       const res5 = await em.repository(items).exists({});
       expect(res5.data.exists).toBe(true);
+
+      // exists with RLS filter must not expose unfiltered count/total metadata
+      const res6 = await em
+         .repository(items)
+         .exists({ label: "a" }, { rlsFilter: { label: "b" } });
+      expect(res6.data.exists).toBe(false);
+      expect(res6.first().total).toBeUndefined();
+      expect(res6.first().count).toBeUndefined();
    });
 
    test("option: silent", async () => {

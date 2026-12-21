@@ -110,17 +110,25 @@ export class ManyToOneRelation extends EntityRelation<typeof ManyToOneRelation.s
          otherRef = `${entity.name}.${self.entity.getPrimaryField().name}`;
       } else {
          relationRef = this.target.reference;
-         entityRef = `${relationRef}.${entity.getPrimaryField().name}`;
+         entityRef = `${relationRef}.${self.entity.getPrimaryField().name}`;
          otherRef = `${entity.name}.${this.getField().name}`;
       }
 
       const groupBy = `${entity.name}.${entity.getPrimaryField().name}`;
+
+      // SQL alias used by buildJoin (unaliased table name), as opposed to
+      // relationRef which is used as an alias by buildWith
+      const joinEntityRef =
+         side === "source"
+            ? `${self.entity.name}.${this.getField().name}`
+            : `${self.entity.name}.${self.entity.getPrimaryField().name}`;
 
       return {
          other,
          self,
          relationRef,
          entityRef,
+         joinEntityRef,
          otherRef,
          groupBy,
       };
@@ -136,13 +144,13 @@ export class ManyToOneRelation extends EntityRelation<typeof ManyToOneRelation.s
          where: {
             [otherRef]: id,
          },
-         join: other.entity.name === self.entity.name ? [] : [other.entity.name],
+         join: other.entity.name === self.entity.name ? [] : [other.reference],
       };
    }
 
    buildJoin(entity: Entity, qb: KyselyQueryBuilder, reference: string) {
-      const { self, entityRef, otherRef, groupBy } = this.queryInfo(entity, reference);
-      return qb.innerJoin(self.entity.name, entityRef, otherRef).groupBy(groupBy);
+      const { self, joinEntityRef, otherRef, groupBy } = this.queryInfo(entity, reference);
+      return qb.innerJoin(self.entity.name, joinEntityRef, otherRef).groupBy(groupBy);
    }
 
    buildWith(entity: Entity, reference: string) {

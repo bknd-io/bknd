@@ -65,12 +65,14 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
    }
 
    // prefix every top-level filter key with `prefix.` so an RLS filter for a
-   // joined entity is applied under that entity's alias in the where clause
+   // joined entity is applied under that entity's SQL alias in the where clause
    private prefixFilterKeys(filter: WhereQuery, prefix: string): WhereQuery {
       const result: WhereQuery = {};
       for (const [key, value] of Object.entries(filter)) {
-         if (key === "$or" || key === "$and") {
-            result[key] = this.prefixFilterKeys(value as WhereQuery, prefix);
+         if (key === "$or") {
+            (result as any).$or = this.prefixFilterKeys(value as WhereQuery, prefix);
+         } else if (key.startsWith("$")) {
+            throw new Error(`Unsupported filter operand in RLS filter: ${key}`);
          } else {
             result[`${prefix}.${key}` as any] = value;
          }
@@ -275,6 +277,7 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
          guard?: Guard;
          c?: GuardContext;
          skipHiddenValidation?: boolean;
+         constraints?: WhereQuery[];
       },
    ) {
       const entity = this.entity;
@@ -318,6 +321,15 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
          qb = WhereBuilder.addClause(qb, config.rlsFilter);
       }
 
+      // apply trusted server-side constraints (e.g. reference queries) as
+      // independent outer AND clauses so user filters (including top-level $or)
+      // cannot bypass or override them
+      if (!ignore.includes("where") && config?.constraints?.length) {
+         for (const constraint of config.constraints) {
+            qb = WhereBuilder.addClause(qb, constraint);
+         }
+      }
+
       // apply joined-entity RLS filters as independent outer AND clauses,
       // so a where clause on a joined alias cannot act as a predicate oracle
       // over related rows outside the caller's read scope
@@ -342,7 +354,7 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
                entity: other.entity.name,
             });
             if (filter) {
-               qb = WhereBuilder.addClause(qb, this.prefixFilterKeys(filter, join));
+               qb = WhereBuilder.addClause(qb, this.prefixFilterKeys(filter, other.entity.name));
             }
          }
       }
@@ -368,6 +380,7 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
          guard?: Guard;
          c?: GuardContext;
          skipHiddenValidation?: boolean;
+         constraints?: WhereQuery[];
          validate?: boolean;
       },
    ): { qb: RepositoryQB; options: RepoQuery } {
@@ -387,6 +400,7 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
             guard: config?.guard,
             c: config?.c,
             skipHiddenValidation: config?.skipHiddenValidation,
+            constraints: config?.constraints,
          }),
          options,
       };
@@ -432,6 +446,7 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
          guard?: Guard;
          c?: GuardContext;
          skipHiddenValidation?: boolean;
+         constraints?: WhereQuery[];
       },
    ): Promise<RepositoryResult<TBD[TB][]>> {
       const { qb, options } = this.buildQuery(_options, [], config);
@@ -477,24 +492,41 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
          );
       }
 
-      // Validate user-supplied where normally (hidden field checks enabled by default).
-      // Server-generated reference constraints are trusted and always win — the user
-      // cannot override posts_id / reference / entity_id via their where clause.
-      const findManyOptions: Partial<RepoQuery> = {
-         ...refQueryOptions,
-         ...(_options ?? {}),
-      };
-      if (_options?.where) {
-         const userValidated = this.getValidOptions({ where: _options.where });
-         findManyOptions.where = {
-            ...userValidated.where,
-            ...refQueryOptions.where,
-         };
+      const childRepo = this.cloneFor(newEntity);
+
+      // defense in depth: also enforce the child entity read permission
+      if (config?.guard && config?.c) {
+         config.guard.granted(DataPermissions.entityRead, config.c, {
+            entity: newEntity.name,
+            id,
+         } as any);
       }
 
-      return this.cloneFor(newEntity).findMany(findManyOptions, {
-         ...config,
-         skipHiddenValidation: true,
+      // Validate user-supplied options against the CHILD entity with hidden-field
+      // checks always enabled. Server-generated constraints (including hidden
+      // polymorphic fields) are applied separately below.
+      const userOptions = _options
+         ? childRepo.getValidOptions(_options, { skipHiddenValidation: false })
+         : undefined;
+
+      // Server-generated reference constraints (including hidden polymorphic
+      // fields) are applied as separate outer AND clauses, not merged into the
+      // user's where object. This prevents top-level $or from bypassing them
+      // and prevents user options from overriding server joins.
+      const { where: refWhere, join: refJoin, ...refRest } = refQueryOptions as any;
+      const serverJoins: string[] = Array.isArray(refJoin) ? refJoin : [];
+      const mergedJoins = Array.from(new Set([...(userOptions?.join ?? []), ...serverJoins]));
+
+      const findManyOptions: Partial<RepoQuery> = {
+         ...refRest,
+         ...(userOptions ?? {}),
+         join: mergedJoins,
+      };
+
+      const { skipHiddenValidation: _skipHiddenValidation, ...safeConfig } = config ?? {};
+      return childRepo.findMany(findManyOptions, {
+         ...safeConfig,
+         constraints: refWhere ? [refWhere as WhereQuery] : undefined,
       }) as any;
    }
 
@@ -561,8 +593,12 @@ export class Repository<TBD extends object = DefaultDB, TB extends keyof TBD = a
          qb = WhereBuilder.addClause(qb, config.rlsFilter);
       }
 
-      return await this.performQuery(qb, {
-         hydrator: (rows) => ({ exists: rows[0]?.count > 0 }),
-      });
+      return await this.performQuery(
+         qb,
+         {
+            hydrator: (rows) => ({ exists: rows[0]?.count > 0 }),
+         },
+         { includeCounts: false, rlsFilter: config?.rlsFilter },
+      );
    }
 }
