@@ -132,6 +132,8 @@ export class ModuleHelper {
       const auth = c.context.app.module.auth;
       if (!auth.enabled) return;
 
+      if (!this.ctx.guard.isEnabled()) return;
+
       if (c.raw === undefined || c.raw === null) {
          throw new Exception("Request/Headers/Context is not available in mcp context", 400);
       }
