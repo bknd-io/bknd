@@ -9,6 +9,7 @@ import {
 } from "modules/ModuleApi";
 import type { ApiFetcher } from "Api";
 import type { DB, FileUploadedEventData } from "bknd";
+import { blobToFile, getContentName } from "core/utils";
 
 export type MediaApiOptions = BaseModuleApiOptions & {
    upload_fetcher: ApiFetcher;
@@ -49,7 +50,9 @@ export class MediaApi extends ModuleApi<MediaApiOptions> {
       if (!res.ok) {
          throw new Error("Failed to fetch file");
       }
-      return (await res.blob()) as File;
+      const finalName = getContentName(res.headers) ?? filename;
+      const blob = await res.blob();
+      return blobToFile(blob, { name: finalName, type: blob.type });
    }
 
    getFileUploadUrl(file?: { path: string }): string {
