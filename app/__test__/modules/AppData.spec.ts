@@ -42,7 +42,7 @@ describe("AppData", () => {
       await data.build();
       check();
 
-      expect(data.schema().remove("entities")).rejects.toThrow(/more than one entity/);
+      await expect(data.schema().remove("entities")).rejects.toThrow(/more than one entity/);
       check();
 
       await data.setContext(makeCtx()).build();

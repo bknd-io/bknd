@@ -141,7 +141,7 @@ describe("ModuleManager", async () => {
          .values({ type: "config", json: JSON.stringify(json), version: CURRENT_VERSION })
          .execute();
 
-      expect(mm2.build()).rejects.toThrow(/version.*do not match/);
+      await expect(mm2.build()).rejects.toThrow(/version.*do not match/);
    });
 
    test("s6: no config given, table exists, fetch", async () => {

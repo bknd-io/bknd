@@ -25,9 +25,9 @@ describe("modes", () => {
    });
 
    describe("hybrid", () => {
-      test("fails if no reader is provided", () => {
+      test("fails if no reader is provided", async () => {
          // @ts-ignore
-         expect(hybrid({} as any).app?.({} as any)).rejects.toThrow(/reader/);
+         await expect(hybrid({} as any).app?.({} as any)).rejects.toThrow(/reader/);
       });
       test("verify base configuration", async () => {
          const c = hybrid({ reader: async () => ({}) }) as any;

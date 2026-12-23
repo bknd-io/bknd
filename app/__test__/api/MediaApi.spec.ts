@@ -1,7 +1,7 @@
 /// <reference types="@types/bun" />
 import { describe, expect, it, mock } from "bun:test";
 import { Hono } from "hono";
-import { getFileFromContext, isFile, isReadableStream, s, jsc } from "core/utils";
+import { getFileFromContext, isBlob, isFile, isReadableStream, s, jsc } from "core/utils";
 import { MediaApi } from "media/api/MediaApi";
 import { assetsPath, assetsTmpPath } from "../helper";
 
@@ -99,11 +99,12 @@ describe("MediaApi", () => {
       expect(isReadableStream(res.res.body)).toBe(true);
 
       const blob = await res.res.blob();
-      const file = new File([blob], name, { type: blob.type });
-      expect(isFile(file)).toBe(true);
-      expect(file.size).toBeGreaterThan(0);
-      expect(file.type).toBe("image/png");
-      expect(file.name).toContain(name);
+      expect(isBlob(blob)).toBe(true);
+      expect(blob.size).toBeGreaterThan(0);
+      expect(blob.type).toBe("image/png");
+      expect(new Uint8Array(await blob.arrayBuffer())).toEqual(
+         new Uint8Array(await Bun.file(`${assetsPath}/${name}`).bytes()),
+      );
    });
 
    it("getFileStream", async () => {
@@ -114,13 +115,17 @@ describe("MediaApi", () => {
       const res = await api.getFile(name);
       const stream = await api.getFileStream(name);
       expect(isReadableStream(stream)).toBe(true);
+      expect(new Uint8Array(await new Response(stream).arrayBuffer())).toEqual(
+         new Uint8Array(await Bun.file(`${assetsPath}/${name}`).bytes()),
+      );
 
       const blob = await res.res.blob();
-      const file = new File([blob], name, { type: blob.type });
-      expect(isFile(file)).toBe(true);
-      expect(file.size).toBeGreaterThan(0);
-      expect(file.type).toBe("image/png");
-      expect(file.name).toContain(name);
+      expect(isBlob(blob)).toBe(true);
+      expect(blob.size).toBeGreaterThan(0);
+      expect(blob.type).toBe("image/png");
+      expect(new Uint8Array(await blob.arrayBuffer())).toEqual(
+         new Uint8Array(await Bun.file(`${assetsPath}/${name}`).bytes()),
+      );
    });
 
    it("should upload file in various ways", async () => {

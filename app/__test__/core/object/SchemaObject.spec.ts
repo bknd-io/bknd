@@ -44,7 +44,7 @@ describe("SchemaObject", async () => {
       await m.patch("s.a", "c");
 
       // non-existing path on no additional properties
-      expect(m.patch("s.s.s", "c")).rejects.toThrow();
+      await expect(m.patch("s.s.s", "c")).rejects.toThrow();
       // wrong type
       expect(() => m.patch("s.a", 1)).toThrow();
 
@@ -332,7 +332,7 @@ describe("SchemaObject", async () => {
          overwritePaths: [/^entities\..*\.fields\..*\.config\.html_config$/],
       });
 
-      expect(m.patch("desc", "entities.users.config.sort_dir")).rejects.toThrow();
+      await expect(m.patch("desc", "entities.users.config.sort_dir")).rejects.toThrow();
 
       await m.patch("entities.test", {
          fields: {

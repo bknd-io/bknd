@@ -34,16 +34,18 @@ describe("[data] Field", async () => {
          default_value: "test",
       });
 
-      expect(required.transformPersist(null, undefined as any, undefined as any)).rejects.toThrow();
-      expect(
+      await expect(
+         required.transformPersist(null, undefined as any, undefined as any),
+      ).rejects.toThrow();
+      await expect(
          required.transformPersist(undefined, undefined as any, undefined as any),
       ).rejects.toThrow();
 
       // works because it has a default value
-      expect(
+      await expect(
          requiredDefault.transformPersist(null, undefined as any, undefined as any),
       ).resolves.toBeDefined();
-      expect(
+      await expect(
          requiredDefault.transformPersist(undefined, undefined as any, undefined as any),
       ).resolves.toBeDefined();
    });

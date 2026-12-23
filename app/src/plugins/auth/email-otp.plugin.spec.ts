@@ -95,7 +95,7 @@ describe("otp plugin", () => {
          used_at: null,
       };
 
-      expect(app.em.mutator("users_otp").insertOne(payload)).rejects.toThrow();
+      await expect(app.em.mutator("users_otp").insertOne(payload)).rejects.toThrow();
       expect(
          await app
             .getApi()

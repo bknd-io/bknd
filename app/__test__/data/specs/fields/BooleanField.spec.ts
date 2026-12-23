@@ -20,11 +20,11 @@ describe("[data] BooleanField", async () => {
 
    test("transformPersist (specific)", async () => {
       const field = new BooleanField("test");
-      expect(transformPersist(field, 1)).resolves.toBe(true);
-      expect(transformPersist(field, 0)).resolves.toBe(false);
-      expect(transformPersist(field, "1")).rejects.toThrow();
-      expect(transformPersist(field, "0")).rejects.toThrow();
-      expect(transformPersist(field, true)).resolves.toBe(true);
-      expect(transformPersist(field, false)).resolves.toBe(false);
+      await expect(transformPersist(field, 1)).resolves.toBe(true);
+      await expect(transformPersist(field, 0)).resolves.toBe(false);
+      await expect(transformPersist(field, "1")).rejects.toThrow();
+      await expect(transformPersist(field, "0")).rejects.toThrow();
+      await expect(transformPersist(field, true)).resolves.toBe(true);
+      await expect(transformPersist(field, false)).resolves.toBe(false);
    });
 });

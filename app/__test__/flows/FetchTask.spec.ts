@@ -65,7 +65,7 @@ describe.skip("FetchTask", async () => {
          () => new FetchTask("", { url: "https://jsonplaceholder.typicode.com", method: 1 }),
       ).toThrow();
 
-      expect(
+      await expect(
          new FetchTask("", {
             url: "https://jsonplaceholder.typicode.com",
             method: "invalid",

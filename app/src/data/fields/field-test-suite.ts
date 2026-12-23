@@ -89,10 +89,10 @@ export function fieldTestSuite(
    test("transformPersist", async () => {
       const persist = await transformPersist(noConfigField, config.defaultValue);
       expect(config.defaultValue).toEqual(noConfigField.transformRetrieve(config.defaultValue));
-      expect(transformPersist(noConfigField, null)).resolves.toBeUndefined();
-      expect(transformPersist(noConfigField, undefined)).resolves.toBeUndefined();
-      expect(transformPersist(requiredAndDefault, null)).resolves.toBe(persist);
-      expect(transformPersist(dflt, null)).resolves.toBe(persist);
+      await expect(transformPersist(noConfigField, null)).resolves.toBeUndefined();
+      await expect(transformPersist(noConfigField, undefined)).resolves.toBeUndefined();
+      await expect(transformPersist(requiredAndDefault, null)).resolves.toBe(persist);
+      await expect(transformPersist(dflt, null)).resolves.toBe(persist);
    });
 
    test("toJSON", async () => {
