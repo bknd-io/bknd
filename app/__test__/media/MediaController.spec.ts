@@ -58,7 +58,7 @@ describe("MediaController", () => {
       expect(result.name).toBe(name);
 
       const destFile = Bun.file(assetsTmpPath + "/" + name);
-      expect(destFile.exists()).resolves.toBe(true);
+      await expect(destFile.exists()).resolves.toBe(true);
       await destFile.delete();
    });
 
@@ -78,7 +78,7 @@ describe("MediaController", () => {
       expect(result.name).toBe(name);
 
       const destFile = Bun.file(assetsTmpPath + "/" + name);
-      expect(destFile.exists()).resolves.toBe(true);
+      await expect(destFile.exists()).resolves.toBe(true);
       await destFile.delete();
    });
 
@@ -109,7 +109,7 @@ describe("MediaController", () => {
       expect(result.name).toBe(name);
 
       const destFile = Bun.file(assetsTmpPath + "/" + name);
-      expect(destFile.exists()).resolves.toBe(true);
+      await expect(destFile.exists()).resolves.toBe(true);
       await destFile.delete();
    });
 
@@ -126,7 +126,7 @@ describe("MediaController", () => {
       expect(result.name).toBe(name);
 
       const destFile = Bun.file(assetsTmpPath + "/" + name);
-      expect(destFile.exists()).resolves.toBe(true);
+      await expect(destFile.exists()).resolves.toBe(true);
       await destFile.delete();
    });
 

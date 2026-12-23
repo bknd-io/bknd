@@ -63,7 +63,7 @@ describe("repros", async () => {
             },
          });
 
-         expect(
+         await expect(
             app.module.data.schema().patch("relations.000", {
                type: "poly",
                source: "test",

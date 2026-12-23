@@ -18,8 +18,72 @@ export function getContentName(ctx: Headers | Request | string): string | undefi
       c = ctx.headers.get("Content-Disposition") || "";
    }
 
-   const match = c.match(/filename\*?=(?:UTF-8'')?("?)([^";]+)\1/);
-   return match ? match[2] : undefined;
+   // RFC 5987: only the extended `filename*` form is percent-encoded
+   const match = c.match(/filename(\*)?=(?:UTF-8'')?("?)([^";]+)\2/);
+   return match ? sanitizeFilename(match[3], { decode: match[1] === "*" }) : undefined;
+}
+
+const PATH_SEPARATORS = /[/\\]|%2f|%5c/i;
+
+function safeDecode(value: string): string {
+   try {
+      return decodeURIComponent(value);
+   } catch {
+      // not a valid percent-encoded value, use as is
+      return value;
+   }
+}
+
+function hasControlChars(value: string): boolean {
+   for (let i = 0; i < value.length; i++) {
+      const code = value.charCodeAt(i);
+      if (code < 0x20 || code === 0x7f) return true;
+   }
+   return false;
+}
+
+/**
+ * Reduces a server-provided filename to a bare basename.
+ *
+ * Everything up to the last path separator ("/", "\" or their percent-encoded
+ * forms) is stripped, so the name cannot address anything outside the directory
+ * it is later used in. Names that are, or decode to, a traversal segment, a path
+ * separator or a control character are rejected.
+ *
+ * Set `decode` for RFC 5987 values (`filename*=UTF-8''...`), which are percent-encoded.
+ *
+ * Returns undefined if nothing usable remains.
+ */
+export function sanitizeFilename(
+   name: string | undefined,
+   options: { decode?: boolean } = {},
+): string | undefined {
+   if (typeof name !== "string") return undefined;
+
+   const value = options.decode ? safeDecode(name) : name;
+   if (hasControlChars(value)) return undefined;
+
+   const base = value.split(PATH_SEPARATORS).pop() ?? "";
+   const trimmed = base.trim();
+   if (trimmed.length === 0 || trimmed === "." || trimmed === "..") return undefined;
+
+   // a consumer may decode the name again before using it as a path
+   let probe = trimmed;
+   for (let i = 0; i < 3; i++) {
+      const next = safeDecode(probe);
+      if (next === probe) break;
+      probe = next;
+      if (
+         probe === "." ||
+         probe === ".." ||
+         PATH_SEPARATORS.test(probe) ||
+         hasControlChars(probe)
+      ) {
+         return undefined;
+      }
+   }
+
+   return trimmed;
 }
 
 export function isReadableStream(value: unknown): value is ReadableStream {

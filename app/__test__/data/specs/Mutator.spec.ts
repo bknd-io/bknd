@@ -32,7 +32,9 @@ describe("[data] Mutator (base)", async () => {
    const payload = { label: "item 1", count: 1 };
 
    test("insertOne", async () => {
-      expect(em.mutator(entity).getValidatedData(payload, "create")).resolves.toEqual(payload);
+      await expect(em.mutator(entity).getValidatedData(payload, "create")).resolves.toEqual(
+         payload,
+      );
       const res = await em.mutator(entity).insertOne(payload);
 
       // checking params, because we can't know the id
@@ -45,7 +47,9 @@ describe("[data] Mutator (base)", async () => {
    });
 
    test("insertMany", async () => {
-      expect(em.mutator(entity).getValidatedData(payload, "create")).resolves.toEqual(payload);
+      await expect(em.mutator(entity).getValidatedData(payload, "create")).resolves.toEqual(
+         payload,
+      );
       const res = await em.mutator(entity).insertMany([
          { label: "item 1", count: 1 },
          { label: "item 2", count: 2 },
@@ -96,15 +100,17 @@ describe("[data] Mutator (ManyToOne)", async () => {
       expect(postRelMutator.getRelationalKeys()).toEqual(["users", "users_id"]);
 
       // persisting relational field should just return key value to be added
-      expect(
+      await expect(
          postRelMutator.persistRelationField(postRelField, "users_id", userData.data.id),
       ).resolves.toEqual(["users_id", userData.data.id]);
 
       // persisting invalid value should throw
-      expect(postRelMutator.persistRelationField(postRelField, "users_id", 0)).rejects.toThrow();
+      await expect(
+         postRelMutator.persistRelationField(postRelField, "users_id", 0),
+      ).rejects.toThrow();
 
       // persisting reference should ...
-      expect(
+      await expect(
          postRelMutator.persistReference(relations[0]!, "users", {
             $set: { id: userData.data.id },
          }),
@@ -116,7 +122,7 @@ describe("[data] Mutator (ManyToOne)", async () => {
    });
 
    test("insertOne: missing ref", async () => {
-      expect(
+      await expect(
          em.mutator(posts).insertOne({
             title: "post1",
             users_id: 100, // user does not exist yet
@@ -130,7 +136,7 @@ describe("[data] Mutator (ManyToOne)", async () => {
       const relations = [new ManyToOneRelation(items, cats, { required: true })];
       const em = new EntityManager([items, cats], dummyConnection, relations);
 
-      expect(em.mutator(items).insertOne({ label: "test" })).rejects.toThrow(
+      await expect(em.mutator(items).insertOne({ label: "test" })).rejects.toThrow(
          'Field "cats_id" is required',
       );
    });
@@ -168,7 +174,7 @@ describe("[data] Mutator (ManyToOne)", async () => {
    });
 
    test("insertOne: performing unsupported operations", async () => {
-      expect(
+      await expect(
          em.mutator(posts).insertOne({
             title: "test",
             users: { $create: { username: "test" } },
@@ -216,7 +222,7 @@ describe("[data] Mutator (OneToOne)", async () => {
    await em.schema().sync({ force: true });
 
    test("insertOne: missing ref", async () => {
-      expect(
+      await expect(
          em.mutator(users).insertOne({
             username: "test",
             settings_id: 1, // todo: throws because it doesn't exist, but it shouldn't be allowed
@@ -227,7 +233,7 @@ describe("[data] Mutator (OneToOne)", async () => {
    test("insertOne: using reference", async () => {
       // $set is not allowed in OneToOne
       const { data } = await em.mutator(settings).insertOne({ theme: "dark" });
-      expect(
+      await expect(
          em.mutator(users).insertOne({
             username: "test",
             settings: { $set: { id: data.id } },
@@ -252,7 +258,7 @@ describe("[data] Mutator (ManyToMany)", async () => {
    await em.schema().sync({ force: true });
 
    test("insertOne: missing ref", async () => {
-      expect(
+      await expect(
          em.mutator(posts).insertOne({
             title: "post1",
             tags_id: 1, // tag does not exist yet

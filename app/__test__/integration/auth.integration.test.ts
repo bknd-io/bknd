@@ -278,7 +278,7 @@ describe("integration auth", () => {
       ).toBe("guest");
 
       // throws error if role doesn't exist
-      expect(
+      await expect(
          app.createUser({
             email: "test@bknd.io",
             password: "12345678",

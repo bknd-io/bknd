@@ -422,12 +422,74 @@ describe("Core Utils", async () => {
          expect(utils.getContentName(text)).toBe(name);
          expect(utils.getContentName(headers)).toBe(name);
          expect(utils.getContentName(request)).toBe(name);
+
+         // quoted, and RFC 5987 encoded
+         expect(utils.getContentName('attachment; filename="test.json"')).toBe("test.json");
+         expect(utils.getContentName("attachment; filename*=UTF-8''my%20file.json")).toBe(
+            "my file.json",
+         );
+         // only the extended form is percent-decoded
+         expect(utils.getContentName("attachment; filename=my%20file.json")).toBe("my%20file.json");
+
+         // must never return anything that addresses a path outside the current directory
+         expect(utils.getContentName('attachment; filename="../../etc/passwd"')).toBe("passwd");
+         expect(utils.getContentName("attachment; filename=..\\..\\win.json")).toBe("win.json");
+         expect(utils.getContentName("attachment; filename=..%2F..%2Fetc%2Fpasswd")).toBe("passwd");
+         expect(utils.getContentName("attachment; filename*=UTF-8''..%2F..%2Fetc%2Fpasswd")).toBe(
+            "passwd",
+         );
+         expect(utils.getContentName('attachment; filename=".."')).toBeUndefined();
+         expect(utils.getContentName('attachment; filename="."')).toBeUndefined();
+         expect(utils.getContentName('attachment; filename="dir/"')).toBeUndefined();
+         expect(utils.getContentName("attachment; filename*=UTF-8''%2E%2E")).toBeUndefined();
+         expect(utils.getContentName("attachment; filename=%252E%252E%252Fpasswd")).toBeUndefined();
+         expect(utils.getContentName("attachment; filename=a%00b.json")).toBeUndefined();
+
+         // no usable filename
+         expect(utils.getContentName('attachment; filename=""')).toBeUndefined();
+         expect(utils.getContentName('attachment; filename="a;b.json"')).toBeUndefined();
+         expect(utils.getContentName("inline")).toBeUndefined();
+      });
+
+      test("sanitizeFilename", () => {
+         expect(utils.sanitizeFilename("image.png")).toBe("image.png");
+         expect(utils.sanitizeFilename("a b.png")).toBe("a b.png");
+         expect(utils.sanitizeFilename(".env")).toBe(".env");
+         expect(utils.sanitizeFilename("  image.png  ")).toBe("image.png");
+         expect(utils.sanitizeFilename("100%.png")).toBe("100%.png");
+         // not decoded unless asked for
+         expect(utils.sanitizeFilename("my%20file.png")).toBe("my%20file.png");
+         expect(utils.sanitizeFilename("my%20file.png", { decode: true })).toBe("my file.png");
+
+         // keeps the basename only
+         expect(utils.sanitizeFilename("dir/sub/image.png")).toBe("image.png");
+         expect(utils.sanitizeFilename("C:\\dir\\image.png")).toBe("image.png");
+         expect(utils.sanitizeFilename("../../etc/passwd")).toBe("passwd");
+         expect(utils.sanitizeFilename("..%2F..%2Fetc%2Fpasswd")).toBe("passwd");
+         expect(utils.sanitizeFilename("..%2F..%2Fetc%2Fpasswd", { decode: true })).toBe("passwd");
+         expect(utils.sanitizeFilename("..%5C..%5Cwin.json")).toBe("win.json");
+
+         // nothing usable
+         expect(utils.sanitizeFilename(".")).toBeUndefined();
+         expect(utils.sanitizeFilename("..")).toBeUndefined();
+         expect(utils.sanitizeFilename("dir/")).toBeUndefined();
+         expect(utils.sanitizeFilename("")).toBeUndefined();
+         expect(utils.sanitizeFilename("   ")).toBeUndefined();
+         expect(utils.sanitizeFilename("a\u0000b.png")).toBeUndefined();
+         expect(utils.sanitizeFilename("a%00b.png")).toBeUndefined();
+         expect(utils.sanitizeFilename("%2E%2E")).toBeUndefined();
+         expect(utils.sanitizeFilename("%2E%2E", { decode: true })).toBeUndefined();
+         expect(utils.sanitizeFilename("%252E%252E%252Fpasswd")).toBeUndefined();
+         expect(utils.sanitizeFilename(undefined)).toBeUndefined();
+         expect(utils.sanitizeFilename(null as any)).toBeUndefined();
       });
 
       test("detectImageDimensions", async () => {
          // wrong
          // @ts-expect-error
-         expect(utils.detectImageDimensions(new ArrayBuffer(), "text/plain")).rejects.toThrow();
+         await expect(
+            utils.detectImageDimensions(new ArrayBuffer(), "text/plain"),
+         ).rejects.toThrow();
 
          // successful ones
          const getFile = (name: string): File => Bun.file(`${assetsPath}/${name}`) as any;

@@ -6,7 +6,7 @@ const ALL_TESTS = !!process.env.ALL_TESTS;
 describe.skipIf(ALL_TESTS)("plunk", () => {
 	it("should throw on failed", async () => {
 		const driver = plunkEmail({ apiKey: "invalid" });
-		expect(driver.send("foo@bar.com", "Test", "Test")).rejects.toThrow();
+		await expect(driver.send("foo@bar.com", "Test", "Test")).rejects.toThrow();
 	});
 
 	it("should send an email", async () => {

@@ -576,7 +576,7 @@ export class DbModuleManager extends ModuleManager {
                   $console.error(`[Safe Mutate] failed "${name}":`, e);
 
                   // revert to previous config & rebuild using original listener
-                  this.revertModules();
+                  await this.revertModules();
                   await this.onModuleConfigUpdated(name, module.config as any);
                   $console.warn(`[Safe Mutate] reverted "${name}":`);
 

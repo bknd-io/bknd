@@ -27,9 +27,9 @@ describe("[data] EnumField", async () => {
       // @ts-ignore
       const field = new EnumField("test", { options: options(["a", "b", "c"]) });
 
-      expect(transformPersist(field, null)).resolves.toBeUndefined();
-      expect(transformPersist(field, "a")).resolves.toBe("a");
-      expect(transformPersist(field, "d")).rejects.toThrow();
+      await expect(transformPersist(field, null)).resolves.toBeUndefined();
+      await expect(transformPersist(field, "a")).resolves.toBe("a");
+      await expect(transformPersist(field, "d")).rejects.toThrow();
    });
 
    test("transformRetrieve", async () => {

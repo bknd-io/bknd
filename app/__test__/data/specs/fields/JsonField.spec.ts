@@ -12,8 +12,8 @@ describe("[data] JsonField", async () => {
    });
 
    test("transformPersist (no config)", async () => {
-      expect(transformPersist(field, Function)).rejects.toThrow();
-      expect(transformPersist(field, undefined)).resolves.toBeUndefined();
+      await expect(transformPersist(field, Function)).rejects.toThrow();
+      await expect(transformPersist(field, undefined)).resolves.toBeUndefined();
    });
 
    test("isSerializable", async () => {

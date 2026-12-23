@@ -98,7 +98,7 @@ describe("Mutator simple", async () => {
             count: 1,
          });
 
-      expect(incompleteCreate()).rejects.toThrow();
+      await expect(incompleteCreate()).rejects.toThrow();
    });
 
    test("validation: insert invalid row", async () => {
@@ -108,7 +108,7 @@ describe("Mutator simple", async () => {
             count: "1", // this should fail
          });
 
-      expect(invalidCreate1()).rejects.toThrow(TransformPersistFailedException);
+      await expect(invalidCreate1()).rejects.toThrow(TransformPersistFailedException);
 
       const invalidCreate2 = async () =>
          await em.mutator(items).insertOne({
@@ -116,7 +116,7 @@ describe("Mutator simple", async () => {
             count: 1,
          });
 
-      expect(invalidCreate2()).rejects.toThrow(TransformPersistFailedException);
+      await expect(invalidCreate2()).rejects.toThrow(TransformPersistFailedException);
    });
 
    test("test default value", async () => {
