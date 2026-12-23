@@ -89,12 +89,12 @@ describe("[Repository]", async () => {
       }).proto.withConnection(getDummyConnection().dummyConnection);
 
       // should throw because table doesn't exist
-      expect(em.repo("items").findMany({})).rejects.toThrow(/no such table/);
+      await expect(em.repo("items").findMany({})).rejects.toThrow(/no such table/);
       // should silently return empty result
       em.repo("items", { silent: true })
          .findMany({})
          .then((r) => r.data);
-      expect(
+      await expect(
          em
             .repo("items", { silent: true })
             .findMany({})
@@ -110,14 +110,14 @@ describe("[Repository]", async () => {
       }).proto.withConnection(getDummyConnection().dummyConnection);
       await em.schema().sync({ force: true });
 
-      expect(
+      await expect(
          em
             .repo("items", { includeCounts: true })
             .findMany({})
             .then((r) => [r.count, r.total]),
       ).resolves.toEqual([0, 0]);
 
-      expect(
+      await expect(
          em
             .repo("items", { includeCounts: false })
             .findMany({})
@@ -182,7 +182,7 @@ describe("[Repository]", async () => {
       }
 
       // inexistent should be detected and thrown
-      expect(
+      await expect(
          em.repo("comments").findMany({
             where: {
                "random.title": "post1",
@@ -191,7 +191,7 @@ describe("[Repository]", async () => {
       ).rejects.toThrow(/Invalid where field/);
 
       // existing alias, but not a relation should throw
-      expect(
+      await expect(
          em.repo("comments").findMany({
             where: {
                "another.title": "post1",

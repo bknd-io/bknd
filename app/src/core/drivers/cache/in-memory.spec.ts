@@ -47,6 +47,6 @@ describe("InMemoryCacheDriver", () => {
    test("throws if entry is too large to ever fit", async () => {
       const cache = memoryCache({ maxSize: 5 });
       // key: 3, value: 10 = 13 bytes
-      expect(cache.set("big", "1234567890")).rejects.toThrow();
+      await expect(cache.set("big", "1234567890")).rejects.toThrow();
    });
 });

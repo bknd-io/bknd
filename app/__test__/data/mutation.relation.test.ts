@@ -38,9 +38,9 @@ describe("Mutator relation", async () => {
       await em.mutator(posts).insertOne({ title: "post1", content: "content1" });
 
       // expect to throw
-      expect(em.mutator(posts).insertOne({ title: "post2", users_id: 10 })).rejects.toThrow();
+      await expect(em.mutator(posts).insertOne({ title: "post2", users_id: 10 })).rejects.toThrow();
 
-      expect(
+      await expect(
          em.mutator(posts).insertOne({ title: "post2", users_id: data.id }),
       ).resolves.toBeDefined();
    });

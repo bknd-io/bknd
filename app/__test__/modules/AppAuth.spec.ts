@@ -246,7 +246,7 @@ describe("AppAuth", () => {
 
       const auth = app.module.auth;
       // doesn't allow invalid role
-      expect(auth.schema().patch("default_role_register", "admin")).rejects.toThrow();
+      await expect(auth.schema().patch("default_role_register", "admin")).rejects.toThrow();
       // allows valid role
       await auth.schema().patch("default_role_register", "guest");
       expect(auth.toJSON().default_role_register).toBe("guest");

@@ -234,7 +234,7 @@ describe.skip("Flow tests", async () => {
 
       const execution = back.createExecution();
       withDisabledConsole(async () => {
-         expect(execution.start()).rejects.toThrow();
+         await expect(execution.start()).rejects.toThrow();
       });
    });
 

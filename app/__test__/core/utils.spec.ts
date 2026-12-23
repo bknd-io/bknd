@@ -427,7 +427,9 @@ describe("Core Utils", async () => {
       test("detectImageDimensions", async () => {
          // wrong
          // @ts-expect-error
-         expect(utils.detectImageDimensions(new ArrayBuffer(), "text/plain")).rejects.toThrow();
+         await expect(
+            utils.detectImageDimensions(new ArrayBuffer(), "text/plain"),
+         ).rejects.toThrow();
 
          // successful ones
          const getFile = (name: string): File => Bun.file(`${assetsPath}/${name}`) as any;
