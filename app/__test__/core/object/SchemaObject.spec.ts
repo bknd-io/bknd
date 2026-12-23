@@ -199,9 +199,9 @@ describe("SchemaObject", async () => {
          },
       );
 
-      expect(m.patch("s.b.c", "e")).rejects.toThrow();
-      expect(m.bypass().patch("s.b.c", "e")).resolves.toBeDefined();
-      expect(m.patch("s.b.c", "f")).rejects.toThrow();
+      await expect(m.patch("s.b.c", "e")).rejects.toThrow();
+      await expect(m.bypass().patch("s.b.c", "e")).resolves.toBeDefined();
+      await expect(m.patch("s.b.c", "f")).rejects.toThrow();
       expect(m.get()).toEqual({ s: { a: "b", b: { c: "e" } } });
    });
 

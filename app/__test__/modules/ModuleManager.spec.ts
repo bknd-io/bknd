@@ -316,7 +316,7 @@ describe("ModuleManager", async () => {
                failing: { value: -1 },
             },
          });
-         expect(mm.build()).rejects.toThrow(/value must be positive/);
+         await expect(mm.build()).rejects.toThrow(/value must be positive/);
          expect(mm.configs()["failing"].value).toBe(-1);
       });
 
@@ -333,7 +333,7 @@ describe("ModuleManager", async () => {
          const f = mm.mutateConfigSafe("failing");
 
          // @ts-ignore
-         expect(f.set({ value: 2 })).resolves.toBeDefined();
+         await expect(f.set({ value: 2 })).resolves.toBeDefined();
          expect(mockOnUpdated).toHaveBeenCalled();
       });
 
@@ -354,7 +354,7 @@ describe("ModuleManager", async () => {
 
          // now safe mutate
          // @ts-ignore
-         expect(mm.mutateConfigSafe("failing").set({ value: -2 })).rejects.toThrow(
+         await expect(mm.mutateConfigSafe("failing").set({ value: -2 })).rejects.toThrow(
             /value must be positive/,
          );
          expect(mm.configs()["failing"].value).toBe(1);

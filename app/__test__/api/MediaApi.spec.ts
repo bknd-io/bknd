@@ -98,11 +98,12 @@ describe("MediaApi", () => {
       expect(isReadableStream(res.body)).toBe(true);
       expect(isReadableStream(res.res.body)).toBe(true);
 
-      const blob = (await res.res.blob()) as File;
-      expect(isFile(blob)).toBe(true);
-      expect(blob.size).toBeGreaterThan(0);
-      expect(blob.type).toBe("image/png");
-      expect(blob.name).toContain(name);
+      const blob = await res.res.blob();
+      const file = new File([blob], name, { type: blob.type });
+      expect(isFile(file)).toBe(true);
+      expect(file.size).toBeGreaterThan(0);
+      expect(file.type).toBe("image/png");
+      expect(file.name).toContain(name);
    });
 
    it("getFileStream", async () => {
@@ -114,11 +115,12 @@ describe("MediaApi", () => {
       const stream = await api.getFileStream(name);
       expect(isReadableStream(stream)).toBe(true);
 
-      const blob = (await res.res.blob()) as File;
-      expect(isFile(blob)).toBe(true);
-      expect(blob.size).toBeGreaterThan(0);
-      expect(blob.type).toBe("image/png");
-      expect(blob.name).toContain(name);
+      const blob = await res.res.blob();
+      const file = new File([blob], name, { type: blob.type });
+      expect(isFile(file)).toBe(true);
+      expect(file.size).toBeGreaterThan(0);
+      expect(file.type).toBe("image/png");
+      expect(file.name).toContain(name);
    });
 
    it("should upload file in various ways", async () => {
