@@ -47,7 +47,7 @@ Contributions that are generally welcome (after opening an issue):
 ### Prerequisites
 
 - Node.js 22.13 or higher
-- Bun 1.3.3
+- Bun 1.5.0
 
 ### Getting Started
 

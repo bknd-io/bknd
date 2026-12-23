@@ -85,6 +85,71 @@ describe("MediaApi", () => {
       expect(file.name).toContain(name);
    });
 
+   it("download: bytes-backed response without Content-Disposition", async () => {
+      // storage adapters return bytes or a plain stream, never a File
+      const api = new MediaApi({}, async () => {
+         const bytes = await Bun.file(`${assetsPath}/image.png`).bytes();
+         return new Response(bytes, {
+            headers: { "Content-Type": "image/png" },
+         });
+      });
+
+      const file = await api.download("image.png");
+      expect(file instanceof File).toBe(true);
+      expect(isFile(file)).toBe(true);
+      expect(file.name).toBe("image.png");
+      expect(file.type).toBe("image/png");
+      expect(file.size).toBeGreaterThan(0);
+   });
+
+   it("download: takes the name from Content-Disposition", async () => {
+      const api = new MediaApi({}, async () => {
+         const bytes = await Bun.file(`${assetsPath}/image.png`).bytes();
+         return new Response(bytes, {
+            headers: {
+               "Content-Type": "image/png",
+               "Content-Disposition": 'attachment; filename="other.png"',
+            },
+         });
+      });
+
+      const file = await api.download("image.png");
+      expect(file instanceof File).toBe(true);
+      expect(file.name).toBe("other.png");
+      expect(file.type).toBe("image/png");
+      expect(file.size).toBeGreaterThan(0);
+   });
+
+   it("download: sanitizes the name from Content-Disposition", async () => {
+      const api = new MediaApi({}, async () => {
+         const bytes = await Bun.file(`${assetsPath}/image.png`).bytes();
+         return new Response(bytes, {
+            headers: {
+               "Content-Type": "image/png",
+               "Content-Disposition": 'attachment; filename="../../etc/passwd"',
+            },
+         });
+      });
+
+      const file = await api.download("image.png");
+      expect(file.name).toBe("passwd");
+   });
+
+   it("download: falls back to the requested name if Content-Disposition is unusable", async () => {
+      const api = new MediaApi({}, async () => {
+         const bytes = await Bun.file(`${assetsPath}/image.png`).bytes();
+         return new Response(bytes, {
+            headers: {
+               "Content-Type": "image/png",
+               "Content-Disposition": 'attachment; filename=".."',
+            },
+         });
+      });
+
+      const file = await api.download("image.png");
+      expect(file.name).toBe("image.png");
+   });
+
    it("getFile", async () => {
       // @ts-ignore tests
       const api = new MediaApi({}, mockedBackend.request);
