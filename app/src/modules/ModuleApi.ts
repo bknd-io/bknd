@@ -278,7 +278,11 @@ export class FetchPromise<T = ApiResponse<any>> implements Promise<T> {
       } else if (contentType.startsWith("text")) {
          resBody = await res.text();
       } else {
-         resBody = res.body;
+         // Reference the body from a clone so the original response's body is never
+         // touched. On Bun 1.5, accessing Response.body before Response.blob() causes
+         // blob() to lose File metadata (name/lastModified). Cloning tees the body
+         // without consuming either branch, so raw.blob() keeps working for callers.
+         resBody = res.clone().body;
       }
 
       if (this.refineData) {

@@ -49,8 +49,7 @@ export class MediaApi extends ModuleApi<MediaApiOptions> {
       if (!res.ok || !res.body) {
          throw new Error("Failed to fetch file");
       }
-      const blob = await res.blob();
-      return new File([blob], filename, { type: blob.type });
+      return (await res.blob()) as File;
    }
 
    getFileUploadUrl(file?: { path: string }): string {
