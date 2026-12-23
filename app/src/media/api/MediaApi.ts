@@ -46,7 +46,7 @@ export class MediaApi extends ModuleApi<MediaApiOptions> {
 
    async download(filename: string): Promise<File> {
       const { res } = await this.getFile(filename);
-      if (!res.ok || !res.body) {
+      if (!res.ok) {
          throw new Error("Failed to fetch file");
       }
       return (await res.blob()) as File;
