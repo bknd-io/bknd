@@ -48,11 +48,63 @@ async function run(
       })();
 
       proc.exited.then((code) => {
-         if (code !== 0 && code !== 130) {
+         if (!resolveCalled) {
+            // don't wait for output that will never arrive
+            const signal = proc.signalCode ? ` (${proc.signalCode})` : "";
+            reject(new Error(`Process exited with code ${code}${signal} before it was ready`));
+         } else if (code !== 0 && !proc.signalCode) {
             throw new Error(`Process exited with code ${code}`);
          }
       });
    });
+}
+
+function childPids(pid: number): number[] {
+   try {
+      const { stdout, exitCode } = Bun.spawnSync(["pgrep", "-P", String(pid)]);
+      if (exitCode !== 0) return [];
+      return stdout
+         .toString()
+         .split("\n")
+         .map((line) => Number.parseInt(line.trim(), 10))
+         .filter((child) => Number.isInteger(child) && child > 0);
+   } catch {
+      // `pgrep` is not available
+      return [];
+   }
+}
+
+/** all descendants of `pid`, deepest first */
+function treePids(pid: number): number[] {
+   return childPids(pid).flatMap((child) => [...treePids(child), child]);
+}
+
+/**
+ * Stops the dev server. Signals have to be sent to the whole process tree,
+ * wrappers like `npm run` don't forward them to the actual server.
+ */
+async function stop(proc: Bun.Subprocess, timeout = 5000) {
+   if (proc.exitCode !== null || proc.signalCode !== null) return;
+
+   for (const signal of ["SIGINT", "SIGTERM", "SIGKILL"] as const) {
+      for (const pid of [...treePids(proc.pid), proc.pid]) {
+         try {
+            process.kill(pid, signal);
+         } catch {
+            // process is already gone
+         }
+      }
+
+      const exited = await Promise.race([
+         proc.exited.then(() => true),
+         Bun.sleep(timeout).then(() => false),
+      ]);
+      if (exited) return;
+
+      console.info(c.yellow(`process ${proc.pid} did not exit after ${signal}`));
+   }
+
+   await proc.exited;
 }
 
 const adapters = {
@@ -197,14 +249,23 @@ async function testAdapter(name: keyof typeof adapters) {
    console.info("proc:", proc.pid, "data:", c.cyan(data));
    //proc.kill();process.exit(0);
 
-   const add_env = "env" in config && config.env ? config.env : "";
-   await $`TEST_URL=${data} TEST_ADAPTER=${name} ${add_env} bun run test:e2e`;
-   console.info("DONE!");
+   const env: Record<string, string> = {
+      TEST_URL: data,
+      TEST_ADAPTER: name,
+   };
+   if ("env" in config && config.env) {
+      for (const assignment of config.env.split(/\s+/).filter(Boolean)) {
+         const index = assignment.indexOf("=");
+         if (index > 0) env[assignment.slice(0, index)] = assignment.slice(index + 1);
+      }
+   }
 
-   while (!proc.killed) {
-      proc.kill("SIGINT");
-      await Bun.sleep(250);
-      console.info("Waiting for process to exit...");
+   // note: an empty interpolation before the command turns `$` into a no-op
+   try {
+      await $`bun run test:e2e`.env({ ...process.env, ...env });
+      console.info("DONE!");
+   } finally {
+      await stop(proc);
    }
 }
 
