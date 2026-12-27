@@ -107,7 +107,9 @@ bknd/
       index.ts            # Main package exports
     __test__/             # Unit tests (mirrors src/ structure)
     e2e/                  # End-to-end tests (Playwright)
-    build.ts              # Build script (tsdown/rolldown)
+    build.ts              # Build entry: parses flags, runs the pipeline, optional watch
+    build/                # Build modules (tsdown/rolldown): args, logger, shared options,
+                          # targets/ (api, ui, elements, adapters), types, clean, watch
     build.cli.ts          # CLI build script
   packages/               # Small satellite packages
     cli/                  # Standalone CLI package (bknd-cli)
@@ -146,12 +148,14 @@ Plugins (in `app/src/plugins/`) hook into the app lifecycle via callbacks like `
 
 ### Build System
 
-The build is handled by a custom `app/build.ts` script using tsdown (rolldown under the hood). It builds four targets in parallel:
+The build is handled by a custom `app/build.ts` entry script using tsdown (rolldown under the hood). It parses the flags (`--minify --types --sourcemap --clean --dev --watch`), then builds four targets in parallel:
 
 - **API** -- the core backend
 - **UI** -- the admin interface
 - **Elements** -- standalone React components
 - **Adapters** -- all runtime/framework adapters
+
+The targets live in `app/build/targets/` (`api.ts`, `ui.ts`, `elements.ts`, `adapters.ts`), with shared options in `app/build/shared.ts`. Declarations (`dist/types`) are built by `app/build/types.ts`, which is also runnable on its own via `bun run build:types`; it keeps node_modules external while forcing the repo's tsconfig path aliases to stay bundled, and fails the build if an aliased import leaks into the emitted `.d.mts` files. `app/build/clean.ts` cleans `dist` without touching `dist/static`, and `app/build/watch.ts` is a hand-rolled debounced watcher (tsdown's own watch is not used).
 
 ## Running Tests
 

@@ -24,7 +24,7 @@
     "build:all": "rm -rf dist && bun run build:static && NODE_ENV=production bun run build.ts --minify --types --clean && bun run build:cli",
     "build:ci": "mkdir -p dist/static/.vite && echo '{}' > dist/static/.vite/manifest.json && NODE_ENV=production bun run build.ts",
     "build:cli": "bun run build.cli.ts",
-    "build:types": "bun run build.types.ts",
+    "build:types": "bun run build/types.ts",
     "build:static": "vite build",
     "benchmark": "bun run benchmark/bun-run-build",
     "watch": "bun run build.ts --types --watch",
