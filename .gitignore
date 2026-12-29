@@ -10,6 +10,8 @@ packages/media/.env
 /dist
 **/*/dist
 **/*/build
+# app/build holds the build scripts (source), not build output
+!app/build/
 **/*/.cache
 **/*/.env
 **/*/.dev.vars
