@@ -18,6 +18,7 @@ import { createRuntimeApp, makeConfig } from "bknd/adapter";
 import { colorizeConsole, isBun } from "bknd/utils";
 import { withConfigOptions, type WithConfigOptions } from "cli/utils/options";
 import { isBunRuntimeError, reexecWithBun } from "cli/utils/bun-runtime";
+import { loadConfigFile } from "cli/utils/config";
 
 const env_files = [".env", ".dev.vars"];
 dotenv.config({
@@ -101,7 +102,7 @@ export async function makeAppFromEnv(options: Partial<RunOptions> = {}) {
    } else if (configFilePath) {
       console.info("Using config from", c.cyan(configFilePath));
       try {
-         const config = (await import(configFilePath).then((m) => m.default)) as CliBkndConfig;
+         const config = await loadConfigFile<CliBkndConfig>(configFilePath);
          app = await makeConfigApp(config, options.server);
       } catch (e) {
          if (isBunRuntimeError(e)) {
