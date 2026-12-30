@@ -12,7 +12,7 @@ import { registerAsyncsExecutionContext, makeConfig, type CloudflareContext } fr
 // resolves and bundles it at build time, rather than leaving a runtime dynamic
 // import that workerd cannot resolve via package.json exports maps.
 // @ts-ignore
-import adminUiManifest from "bknd/dist/manifest.json";
+import adminUiManifest from "bknd/dist/manifest.json" with { type: "json" };
 
 declare global {
    namespace Cloudflare {

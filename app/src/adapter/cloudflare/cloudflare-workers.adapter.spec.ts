@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { makeConfig, type CloudflareContext } from "./config";
 import { disableConsoleLog, enableConsoleLog } from "core/utils";
 import { adapterTestSuite } from "adapter/adapter-test-suite";
@@ -9,6 +10,22 @@ beforeAll(disableConsoleLog);
 afterAll(enableConsoleLog);
 
 describe("cf adapter", () => {
+   it("keeps the JSON import attribute for the admin UI manifest when bundled", async () => {
+      const result = await Bun.build({
+         entrypoints: [fileURLToPath(new URL("./cloudflare-workers.adapter.ts", import.meta.url))],
+         target: "node",
+         format: "esm",
+         external: ["bknd", "bknd/*", "hono", "hono/*", "node:*"],
+      });
+
+      expect(result.success).toBe(true);
+      const output = await result.outputs[0]!.text();
+      const manifestImport = output
+         .split("\n")
+         .find((line) => line.includes("bknd/dist/manifest.json"));
+      expect(manifestImport).toContain('with { type: "json" }');
+   });
+
    const DB_URL = ":memory:";
    const $ctx = (env?: any, request?: Request, ctx?: ExecutionContext) => ({
       request: request ?? (null as any),
