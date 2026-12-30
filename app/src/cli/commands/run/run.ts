@@ -17,6 +17,8 @@ import {
 import { createRuntimeApp, makeConfig } from "bknd/adapter";
 import { colorizeConsole, isBun } from "bknd/utils";
 import { withConfigOptions, type WithConfigOptions } from "cli/utils/options";
+import { isBunRuntimeError, reexecWithBun } from "cli/utils/bun-runtime";
+import { loadConfigFile } from "cli/utils/config";
 
 const env_files = [".env", ".dev.vars"];
 dotenv.config({
@@ -89,7 +91,7 @@ type RunOptions = WithConfigOptions<{
 export async function makeAppFromEnv(options: Partial<RunOptions> = {}) {
    const configFilePath = await getConfigPath(options.config);
 
-   let app: App | undefined = undefined;
+   let app: App | undefined;
    // first start from arguments if given
    if (options.dbUrl) {
       console.info("Using connection from", c.cyan("--db-url"), c.cyan(options.dbUrl));
@@ -100,9 +102,19 @@ export async function makeAppFromEnv(options: Partial<RunOptions> = {}) {
    } else if (configFilePath) {
       console.info("Using config from", c.cyan(configFilePath));
       try {
-         const config = (await import(configFilePath).then((m) => m.default)) as CliBkndConfig;
+         const config = await loadConfigFile<CliBkndConfig>(configFilePath);
          app = await makeConfigApp(config, options.server);
       } catch (e) {
+         if (isBunRuntimeError(e)) {
+            const args = process.argv.slice(2);
+            const hasServerFlag = args.some((a) => a === "--server" || a.startsWith("--server="));
+            const isRunCommand = args.find((a) => !a.startsWith("-")) === "run";
+            const extraArgs =
+               options.server && !hasServerFlag && isRunCommand
+                  ? ["--server", options.server]
+                  : undefined;
+            await reexecWithBun({ extraArgs });
+         }
          console.error("Failed to load config:", e);
          process.exit(1);
       }
