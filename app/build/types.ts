@@ -199,39 +199,33 @@ export async function buildTypes() {
 }
 
 /**
- * Types runner used by `build.ts`: guards against concurrent runs and schedules the
- * debounced rebuild the targets request from their `onSuccess` in watch mode.
+ * Types runner used by `build.ts`: runs types once per pipeline pass (when `args.types` is
+ * set). Concurrent `run()` calls share the in-flight promise so builds never overlap, and
+ * errors reject to the caller. State resets on completion or failure.
  */
-export function createTypesRunner(args: BuildArgs) {
+export function createTypesRunner(
+   args: BuildArgs,
+   runTypes: () => Promise<void> = buildTypes,
+) {
    const log = tagged("Types");
-   let running = false;
-   let timeout: ReturnType<typeof setTimeout> | undefined;
+   let inFlight: Promise<void> | undefined;
 
-   async function run() {
-      if (running || !args.types) return;
-      running = true;
-
-      try {
-         await buildTypes();
-         log.log(c.green("built"));
-      } finally {
-         running = false;
+   function run(): Promise<void> {
+      if (!args.types) return Promise.resolve();
+      if (!inFlight) {
+         inFlight = Promise.resolve()
+            .then(() => runTypes())
+            .then(() => {
+               log.log(c.green("built"));
+            })
+            .finally(() => {
+               inFlight = undefined;
+            });
       }
+      return inFlight;
    }
 
-   function delay(delayTime = 1000) {
-      if (!args.watch || !args.types) return;
-      if (timeout) {
-         clearTimeout(timeout);
-      }
-      timeout = setTimeout(() => {
-         void run().catch((error) => {
-            log.warn(c.red("build failed"), error);
-         });
-      }, delayTime);
-   }
-
-   return { run, delay };
+   return { run };
 }
 
 if (import.meta.main) {

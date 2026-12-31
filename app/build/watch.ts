@@ -7,8 +7,9 @@ import { APP_DIR } from "./shared";
 const DEBOUNCE_MS = 100;
 
 /**
- * Hand-rolled watcher (tsdown's own watch was broken in v0.21.7): 100ms debounce on
- * `src/`, `.ts` / `.tsx` / `.css` only, with a rebuild guard.
+ * Hand-rolled watcher, kept intentionally (tsdown's `watch: true` works in 0.23.11): 100ms
+ * debounce on `src/`, `.ts` / `.tsx` / `.css` only, a cross-target single-rebuild guard and
+ * unified `[Watch]` log lines. With `--types`, types run once per pipeline pass in `buildAll`.
  */
 export function startWatcher(buildAll: () => Promise<void>): Promise<never> {
    const log = tagged("Watch");
