@@ -5,9 +5,8 @@ type Args = unknown[];
 /**
  * Logger for the build's own output.
  *
- * The global `console.log` / `console.warn` are intentionally NOT stubbed: tsdown is
- * silenced per build via `logLevel: "silent"`, so warnings of the bundler itself stay
- * visible instead of being swallowed process-wide.
+ * The global `console.log` / `console.warn` are intentionally NOT stubbed: tsdown's own
+ * info/warn output is silenced per build via `logLevel: "error"`, while errors stay visible.
  */
 export const logger = {
    info: (...args: Args) => console.info(...args),

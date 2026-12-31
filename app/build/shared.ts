@@ -45,7 +45,7 @@ export function commonOptions(args: BuildArgs): UserConfig {
    return {
       minify: args.minify,
       sourcemap: args.sourcemap,
-      // don't use tsdown's watch, build/watch.ts handles rebuilds
+      // tsdown watch is disabled intentionally; build/watch.ts handles rebuilds
       watch: false,
       // cleaning is handled manually (--clean) to preserve dist/static
       clean: false,
@@ -54,13 +54,6 @@ export function commonOptions(args: BuildArgs): UserConfig {
       // errors stay visible, matching the previous global console.log/warn stub
       logLevel: "error",
    };
-}
-
-/** Context handed to every target builder. */
-export interface BuildContext {
-   args: BuildArgs;
-   /** Schedules a debounced types rebuild. No-op unless `--watch --types`. */
-   delayTypes: (delayTime?: number) => void;
 }
 
 /**

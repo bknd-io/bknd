@@ -1,20 +1,15 @@
 import { build } from "tsdown";
 import c from "picocolors";
+import type { BuildArgs } from "../args";
 import { tagged } from "../logger";
-import {
-   type BuildContext,
-   commonOptions,
-   define,
-   depsConfig,
-   neverBundle,
-} from "../shared";
+import { commonOptions, define, depsConfig, neverBundle } from "../shared";
 
 const log = tagged("API");
 
 /**
  * Building backend and general API
  */
-export async function buildApi({ args, delayTypes }: BuildContext) {
+export async function buildApi(args: BuildArgs) {
    await build({
       ...commonOptions(args),
       define,
@@ -37,7 +32,6 @@ export async function buildApi({ args, delayTypes }: BuildContext) {
          ".svg": "dataurl",
       },
       onSuccess: async () => {
-         delayTypes();
          log.log(c.green("built"));
       },
    });

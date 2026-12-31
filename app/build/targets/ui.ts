@@ -1,8 +1,8 @@
 import { build, type UserConfig } from "tsdown";
 import c from "picocolors";
 import { tagged } from "../logger";
+import type { BuildArgs } from "../args";
 import {
-   type BuildContext,
    commonOptions,
    define,
    depsConfig,
@@ -15,7 +15,7 @@ const log = tagged("UI");
 /**
  * Building UI for direct imports
  */
-export async function buildUi({ args, delayTypes }: BuildContext) {
+export async function buildUi(args: BuildArgs) {
    const base: UserConfig = {
       ...commonOptions(args),
       define,
@@ -53,7 +53,6 @@ export async function buildUi({ args, delayTypes }: BuildContext) {
          outDir: "dist/ui",
          onSuccess: async () => {
             await rewriteClient("./dist/ui/index.js");
-            delayTypes();
             log.log(c.green("built"));
          },
       }),
@@ -64,7 +63,6 @@ export async function buildUi({ args, delayTypes }: BuildContext) {
          outDir: "dist/ui/client",
          onSuccess: async () => {
             await rewriteClient("./dist/ui/client/index.js");
-            delayTypes();
             log.log("Client", c.green("built"));
          },
       }),

@@ -1,6 +1,5 @@
 import { parseArgs } from "./build/args";
 import { cleanDist } from "./build/clean";
-import type { BuildContext } from "./build/shared";
 import { buildAdapters } from "./build/targets/adapters";
 import { buildApi } from "./build/targets/api";
 import { buildUiElements } from "./build/targets/elements";
@@ -15,16 +14,16 @@ if (args.clean) {
 }
 
 const types = createTypesRunner(args);
-const ctx: BuildContext = { args, delayTypes: types.delay };
 
 const buildPipeline = [
-   () => buildApi(ctx),
-   () => buildUi(ctx),
-   () => buildUiElements(ctx),
-   () => buildAdapters(ctx),
+   () => buildApi(args),
+   () => buildUi(args),
+   () => buildUiElements(args),
+   () => buildAdapters(args),
 ];
 
-// Run type generation in parallel, since it can be slow and doesn't block the main build
+// Run type generation once per pipeline pass in parallel with bundles, since it can be slow;
+// target onSuccess hooks do not schedule types builds
 if (args.types) {
    buildPipeline.push(() => types.run());
 }
@@ -36,7 +35,7 @@ async function buildAll() {
 // initial build
 await buildAll();
 
-// custom watcher since tsdown's watch was broken in v0.21.7
+// Custom watcher kept for 100ms debounce, cross-target single-rebuild guard and unified logs
 if (args.watch) {
    await startWatcher(buildAll);
 }

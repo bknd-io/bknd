@@ -2,9 +2,9 @@ import { resolve } from "node:path";
 import { build } from "tsdown";
 import c from "picocolors";
 import { tagged } from "../logger";
+import type { BuildArgs } from "../args";
 import {
    APP_DIR,
-   type BuildContext,
    commonOptions,
    define,
    depsConfig,
@@ -18,7 +18,7 @@ const log = tagged("UI");
  * - tailwind-merge is mocked, no exclude
  * - ui/client is external, and after built replaced with "bknd/client"
  */
-export async function buildUiElements({ args, delayTypes }: BuildContext) {
+export async function buildUiElements(args: BuildArgs) {
    await build({
       ...commonOptions(args),
       define,
@@ -48,7 +48,6 @@ export async function buildUiElements({ args, delayTypes }: BuildContext) {
 
       onSuccess: async () => {
          await rewriteClient("./dist/ui/elements/index.js");
-         delayTypes();
          log.log("Elements", c.green("built"));
       },
    });
